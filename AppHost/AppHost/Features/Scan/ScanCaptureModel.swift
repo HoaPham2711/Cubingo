@@ -169,7 +169,18 @@ enum ScanFaceRules {
     static func isSameFace(_ a: [CubeRGB], _ b: [CubeRGB], kind: PuzzleKind) -> Bool {
         switch kind {
         case .cube3: return CubeColorMath.deltaE(a[4], b[4]) < ScanCaptureModel.sameCenterDeltaE
-        case .pyraminx: preconditionFailure("TODO-PYRA Task 10")
+        case .pyraminx:
+            // Không có tâm cố định: so cả 9 ô, thử 3 hướng lưới (người dùng nghiêng khối).
+            let rot = PyraGeometry.shared.cellRotation(.f)
+            var g = b
+            for _ in 0..<3 {
+                let d = zip(a, g).map { CubeColorMath.deltaE($0, $1) }.reduce(0, +) / Double(a.count)
+                if d < ScanCaptureModel.sameCenterDeltaE { return true }
+                var next = g
+                for c in 0..<9 { next[rot[c]] = g[c] }
+                g = next
+            }
+            return false
         }
     }
 }

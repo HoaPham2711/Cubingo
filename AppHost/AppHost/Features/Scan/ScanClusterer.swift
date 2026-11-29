@@ -32,7 +32,7 @@ enum ScanClusterer {
     static func cluster(_ samples: [CubeRGB], kind: PuzzleKind) -> ScanResult {
         switch kind {
         case .cube3: return cluster(samples, n: 3)
-        case .pyraminx: preconditionFailure("TODO-PYRA Task 10")
+        case .pyraminx: return PyraClusterer.cluster(samples)
         }
     }
 

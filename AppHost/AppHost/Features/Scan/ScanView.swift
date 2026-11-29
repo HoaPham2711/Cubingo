@@ -7,15 +7,16 @@ enum ScanText {
         switch t {
         case .none: return String(localized: "Point the camera at any side")
         case .left: return String(localized: "Next: turn the whole cube left")
+        case .leftThird: return String(localized: "Next: turn the whole puzzle left")
         case .tiltTowardYou: return String(localized: "Next: tilt the top toward you")
         case .flipTowardYou: return String(localized: "Next: tilt the same way twice to show the bottom")
         case .tiltAwayFromYou: return String(localized: "Next: tilt the bottom toward you")
         }
     }
 
-    static func accessibility(step: ScanStep, captured: Int, awaitingTurn: Bool) -> String {
-        if captured >= ScanProtocol.cube3.count { return String(localized: "All 6 sides scanned") }
-        let count = String(localized: "\(captured) of 6 sides scanned.")
+    static func accessibility(step: ScanStep, captured: Int, awaitingTurn: Bool, total: Int = 6) -> String {
+        if captured >= total { return String(localized: "All \(total) sides scanned") }
+        let count = String(localized: "\(captured) of \(total) sides scanned.")
         let next = awaitingTurn ? turn(step.turn) : String(localized: "Hold the side in the frame, then tap Capture")
         return count + " " + next
     }
@@ -111,7 +112,7 @@ struct ScanView: View {
         let i = model.stepIndex
         let from = model.awaitingTurn && i > 0 && i < model.steps.count ? model.steps[i - 1].orientation : nil
         return Cube3DPose(orientation: model.pose, replayFrom: from, token: poseToken, viewFromLeft: true,
-                          via: ScanProtocol.flipMidpoint)
+                          via: model.kind == .cube3 ? ScanProtocol.flipMidpoint : nil)
     }
 
     private var cubePanel: some View {
@@ -119,7 +120,8 @@ struct ScanView: View {
             Cube3DView(state: model.kind.solved, palette: .manualDefault, animation: nil, speed: deps.prefs.speed,
                        highlight: nil, pose: pose, paint: model.paint, glow: peek ?? model.glowFace, effect: effect,
                        accessibilityText: ScanText.accessibility(step: model.step, captured: model.capturedCount,
-                                                                 awaitingTurn: model.awaitingTurn),
+                                                                 awaitingTurn: model.awaitingTurn,
+                                                                 total: model.steps.count),
                        style: model.style)
                 .aspectRatio(1, contentMode: .fit)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

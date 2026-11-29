@@ -20,7 +20,7 @@ struct ScanCameraPanel<Buttons: View>: View {
                 } else {
                     Color(hex: 0x2B1D14)
                 }
-                ScanFrameOverlay()
+                ScanFrameOverlay(layout: camera.layout)
                     .frame(width: frame.width, height: frame.height)
                     .offset(x: frame.minX, y: frame.minY)
                 if let arrow {
@@ -85,9 +85,43 @@ struct ScanShutterButton: View {
     }
 }
 
-/// Khung 3×3 trên vùng lấy mẫu: viền nhấn + đường chia ô (không có chấm màu — màu sống hiện trên khối 3D).
+/// Khung trên vùng lấy mẫu: viền nhấn + đường chia ô (không có chấm màu — màu sống hiện trên khối 3D). 3×3: lưới vuông;
+/// Pyraminx: tam giác 9 ô.
 struct ScanFrameOverlay: View {
+    var layout: ScanCellLayout = .square(3)
+
     var body: some View {
+        if layout == .square(3) { squareGrid } else { polygons }
+    }
+
+    private var polygons: some View {
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height
+            let outline = layout.cells.flatMap { $0 }
+            let xs = outline.map(\.x), ys = outline.map(\.y)
+            ZStack {
+                Path { p in
+                    for c in layout.cells {
+                        p.addLines(c.map { CGPoint(x: $0.x * w, y: $0.y * h) })
+                        p.closeSubpath()
+                    }
+                }
+                .stroke(DSColor.accent.opacity(0.55), lineWidth: 1.5)
+                // Viền ngoài: tam giác bao các ô (đỉnh trên, hai đỉnh đáy).
+                Path { p in
+                    let top = CGPoint(x: (xs.min()! + xs.max()!) / 2 * w, y: ys.min()! * h)
+                    p.move(to: top)
+                    p.addLine(to: CGPoint(x: xs.min()! * w, y: ys.max()! * h))
+                    p.addLine(to: CGPoint(x: xs.max()! * w, y: ys.max()! * h))
+                    p.closeSubpath()
+                }
+                .stroke(DSColor.accent, style: StrokeStyle(lineWidth: 3, lineJoin: .round))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var squareGrid: some View {
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
             ZStack {

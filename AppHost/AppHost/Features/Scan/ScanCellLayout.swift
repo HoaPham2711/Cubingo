@@ -8,9 +8,28 @@ struct ScanCellLayout: Equatable {
     static func of(_ kind: PuzzleKind) -> ScanCellLayout {
         switch kind {
         case .cube3: return square(3)
-        case .pyraminx: preconditionFailure("TODO-PYRA Task 10")
+        case .pyraminx: return triangle
         }
     }
+
+    /// Tam giác đều đáy nằm ngang, cạnh = cạnh khung, căn giữa; 9 ô theo thứ tự ô Pyraminx (hàng trên → dưới,
+    /// trái → phải).
+    static let triangle: ScanCellLayout = {
+        let h = CGFloat(3).squareRoot() / 2
+        let a = CGPoint(x: 0.5, y: (1 - h) / 2), p = CGPoint(x: 0, y: (1 + h) / 2), q = CGPoint(x: 1, y: (1 + h) / 2)
+        func g(_ i: Int, _ j: Int) -> CGPoint {
+            CGPoint(x: a.x + CGFloat(i) / 3 * (p.x - a.x) + CGFloat(j) / 3 * (q.x - p.x),
+                    y: a.y + CGFloat(i) / 3 * (p.y - a.y) + CGFloat(j) / 3 * (q.y - p.y))
+        }
+        var cells: [[CGPoint]] = []
+        for r in 0..<3 {
+            for k in 0...r {
+                cells.append([g(r, k), g(r + 1, k), g(r + 1, k + 1)])
+                if k < r { cells.append([g(r, k), g(r + 1, k + 1), g(r, k + 1)]) }
+            }
+        }
+        return ScanCellLayout(cells: cells)
+    }()
 
     static func square(_ n: Int) -> ScanCellLayout {
         let s = 1 / CGFloat(n)

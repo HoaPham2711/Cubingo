@@ -41,7 +41,7 @@ struct ScanTurnArrow: View {
         func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.minX + r.width * x, y: r.minY + r.height * y) }
         switch t {
         case .none: return nil
-        case .left: return (p(0.82, 0.24), p(0.5, 0.04), p(0.18, 0.24))
+        case .left, .leftThird: return (p(0.82, 0.24), p(0.5, 0.04), p(0.18, 0.24))
         case .tiltTowardYou: return (p(0.84, 0.2), p(0.97, 0.5), p(0.84, 0.8))
         case .tiltAwayFromYou: return (p(0.84, 0.8), p(0.97, 0.5), p(0.84, 0.2))
         case .flipTowardYou: return (p(0.8, 0.08), p(0.99, 0.5), p(0.8, 0.92))
