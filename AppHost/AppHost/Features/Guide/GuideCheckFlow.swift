@@ -87,6 +87,14 @@ enum GuideCheckFlow {
         }
     }
 
+    /// Khung camera của mặt cần kiểm.
+    static func layout(_ face: PuzzleFace) -> ScanCellLayout {
+        switch face {
+        case .cube: return .square(3)
+        case .pyra: return PyraScanProtocol.layout(orientation(face))
+        }
+    }
+
     static func cellsPerFace(_ face: PuzzleFace) -> Int {
         switch face {
         case .cube, .pyra: return 9

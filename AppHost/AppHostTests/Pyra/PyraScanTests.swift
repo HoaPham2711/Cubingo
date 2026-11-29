@@ -41,6 +41,37 @@ final class PyraScanTests: XCTestCase {
         XCTAssertEqual(ScanCellLayout.of(.pyraminx).cells.count, 9)
     }
 
+    /// Ô ảnh k (theo khung của bước) nằm đúng chỗ của facelet `image[k]` khi chiếu khối lên camera — cả khi mặt hiện
+    /// tam giác đỉnh chĩa xuống (mặt đáy lật về phía mình; lỗi thử máy 2026-11-29).
+    func testAnhKhopKhungTrenCamera() {
+        let g = PyraGeometry.shared
+        func norm(_ pts: [CGPoint]) -> (CGPoint) -> CGPoint {
+            let xs = pts.map(\.x), ys = pts.map(\.y)
+            return { CGPoint(x: ($0.x - xs.min()!) / (xs.max()! - xs.min()!), y: ($0.y - ys.min()!) / (ys.max()! - ys.min()!)) }
+        }
+        for st in steps {
+            let q = st.orientation
+            func proj(_ p: SIMD3<Float>) -> CGPoint {
+                let r = q.act(p)
+                return CGPoint(x: CGFloat(r.x), y: CGFloat(-r.y))
+            }
+            let c = g.corners[st.face.pyra!]!
+            let faceN = norm([c.apex, c.left, c.right].map { proj(g.vertices[$0]!) })
+            let cells = st.layout.cells
+            let layoutN = norm(cells.flatMap { $0 })
+            for (k, idx) in st.image.enumerated() {
+                let a = faceN(proj(g.centroids[idx]))
+                let b = layoutN(ScanCellLayout.centroid(cells[k]))
+                XCTAssertLessThan(hypot(a.x - b.x, a.y - b.y), 0.08, "\(st.face) ô \(k)")
+            }
+        }
+        XCTAssertEqual(steps[0].layout, ScanCellLayout.triangle)
+        XCTAssertEqual(steps[3].layout, ScanCellLayout.triangleDown, "mặt đáy hiện đỉnh chĩa xuống")
+        let up = ScanCellLayout.triangle.triangleOutline, down = ScanCellLayout.triangleDown.triangleOutline
+        XCTAssertLessThan(up[0].y, up[1].y, "khung đỉnh lên: đỉnh ở trên")
+        XCTAssertGreaterThan(down[0].y, down[1].y, "khung đỉnh xuống: đỉnh ở dưới")
+    }
+
     /// Ghép lại từ 4 ảnh = đúng 36 mẫu.
     func testGhepAnh() {
         let f = PyraFacelets.scrambled(seed: 4)

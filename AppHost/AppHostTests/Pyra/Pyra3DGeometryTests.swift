@@ -61,4 +61,19 @@ final class Pyra3DGeometryTests: XCTestCase {
         XCTAssertEqual(c.displayedState, state)
         XCTAssertFalse(c.isAnimating)
     }
+
+    /// Màn quét: mặt đang quét của khối 3D gần như nhìn thẳng camera (thử máy 2026-11-29: mặt đáy trông xoay nghiêng).
+    @MainActor
+    func testMatDangQuetNhinThang() {
+        let c = Cube3DController()
+        c.update(state: .pyra(.solved), palette: .manualDefault, animation: nil, speed: .medium, highlight: nil, onEnd: {})
+        for st in ScanProtocol.steps(for: .pyraminx) {
+            c.setPose(Cube3DPose(orientation: st.orientation, viewFromLeft: true), animated: false)
+            let n = c.targetOrientation.act(PyraGeometry.shared.normals[st.face.pyra!]!)
+            XCTAssertGreaterThan(n.z, 0.95, "\(st.face)")
+        }
+        // Màn giải (không tư thế) vẫn góc 3/4.
+        c.setPose(nil, animated: false)
+        XCTAssertLessThan(c.targetOrientation.act(PyraGeometry.shared.normals[.f]!).z, 0.95)
+    }
 }

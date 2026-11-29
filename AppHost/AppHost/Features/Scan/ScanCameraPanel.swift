@@ -97,8 +97,6 @@ struct ScanFrameOverlay: View {
     private var polygons: some View {
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
-            let outline = layout.cells.flatMap { $0 }
-            let xs = outline.map(\.x), ys = outline.map(\.y)
             ZStack {
                 Path { p in
                     for c in layout.cells {
@@ -107,12 +105,9 @@ struct ScanFrameOverlay: View {
                     }
                 }
                 .stroke(DSColor.accent.opacity(0.55), lineWidth: 1.5)
-                // Viền ngoài: tam giác bao các ô (đỉnh trên, hai đỉnh đáy).
+                // Viền ngoài: tam giác bao các ô (đỉnh lên hoặc đỉnh xuống theo khung của bước).
                 Path { p in
-                    let top = CGPoint(x: (xs.min()! + xs.max()!) / 2 * w, y: ys.min()! * h)
-                    p.move(to: top)
-                    p.addLine(to: CGPoint(x: xs.min()! * w, y: ys.max()! * h))
-                    p.addLine(to: CGPoint(x: xs.max()! * w, y: ys.max()! * h))
+                    p.addLines(layout.triangleOutline.map { CGPoint(x: $0.x * w, y: $0.y * h) })
                     p.closeSubpath()
                 }
                 .stroke(DSColor.accent, style: StrokeStyle(lineWidth: 3, lineJoin: .round))

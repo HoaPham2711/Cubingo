@@ -10,7 +10,7 @@ enum PyraScanProtocol {
         return plan.map { face, turn in
             q = simd_normalize(ScanOrientation.rotation(turn) * q)
             precondition(frontFace(q) == face, "giao thức quét Pyraminx lệch hình học")
-            return ScanStep(face: .pyra(face), turn: turn, orientation: q, image: imageIndices(q))
+            return ScanStep(face: .pyra(face), turn: turn, orientation: q, image: imageIndices(q), layout: layout(q))
         }
     }()
 
@@ -20,34 +20,42 @@ enum PyraScanProtocol {
         return PyraFace.allCases.max { q.act(g.normals[$0]!).z < q.act(g.normals[$1]!).z }!
     }
 
-    /// 9 facelet camera thấy, theo thứ tự ô của khung tam giác (`ScanCellLayout.triangle`): đỉnh ảnh ở trên là đỉnh của
-    /// mặt có y lớn nhất sau khi quay, hai đỉnh còn lại trái/phải theo x.
-    static func imageIndices(_ q: simd_quatf) -> [Int] {
+    /// Vai trò của ba đỉnh mặt trước camera: đỉnh "lẻ" (đứng riêng trên hoặc dưới) + hai đỉnh còn lại trái/phải theo x.
+    private static func roles(_ q: simd_quatf) -> (face: PyraFace, apex: PyraVertex, left: PyraVertex, right: PyraVertex,
+                                                   apexUp: Bool) {
         let g = PyraGeometry.shared
         let face = frontFace(q)
         let c = g.corners[face]!
-        let vs = [c.apex, c.left, c.right]
-        let p = vs.map { q.act(g.vertices[$0]!) }
-        let top = p.indices.max { p[$0].y < p[$1].y }!
-        let rest = p.indices.filter { $0 != top }.sorted { p[$0].x < p[$1].x }
-        let layout = ScanCellLayout.triangle.cells.map(ScanCellLayout.centroid)
-        let la = CGPoint(x: 0.5, y: (1 - CGFloat(3).squareRoot() / 2) / 2)
-        let lp = CGPoint(x: 0, y: (1 + CGFloat(3).squareRoot() / 2) / 2), lq = CGPoint(x: 1, y: lp.y)
-        // Ảnh tam giác của khung theo vai trò trên/trái/phải của từng đỉnh mặt.
-        var target: [Int: CGPoint] = [:]
-        target[top] = la
-        target[rest[0]] = lp
-        target[rest[1]] = lq
-        // Trọng tâm ô = tổ hợp lồi của 3 đỉnh mặt (toạ độ trọng tâm cố định theo apex / trái / phải của mặt).
-        let base = face.rawValue * 9
+        let vs = [c.apex, c.left, c.right].sorted { q.act(g.vertices[$0]!).y < q.act(g.vertices[$1]!).y }
+        let y = vs.map { q.act(g.vertices[$0]!).y }
+        // Đỉnh xa nhất so với đỉnh giữa theo y là đỉnh lẻ: mặt bên ⇒ đỉnh U ở trên; mặt đáy lật về phía mình ⇒ đỉnh ở dưới.
+        let apexUp = y[2] - y[1] >= y[1] - y[0]
+        let apex = apexUp ? vs[2] : vs[0]
+        let pair = vs.filter { $0 != apex }.sorted { q.act(g.vertices[$0]!).x < q.act(g.vertices[$1]!).x }
+        return (face, apex, pair[0], pair[1], apexUp)
+    }
+
+    /// Khung tam giác camera thấy ở tư thế `q`.
+    static func layout(_ q: simd_quatf) -> ScanCellLayout { roles(q).apexUp ? .triangle : .triangleDown }
+
+    /// 9 facelet camera thấy, theo thứ tự ô của khung `layout(q)` (ô đánh số từ đỉnh lẻ, hàng đỉnh trước, trái → phải).
+    static func imageIndices(_ q: simd_quatf) -> [Int] {
+        let g = PyraGeometry.shared
+        let r = roles(q)
+        let cells = layout(q).cells
+        let pts = cells.flatMap { $0 }
+        let xs = pts.map(\.x), ys = pts.map(\.y)
+        let la = CGPoint(x: 0.5, y: r.apexUp ? ys.min()! : ys.max()!)
+        let baseY = r.apexUp ? ys.max()! : ys.min()!
+        let lp = CGPoint(x: xs.min()!, y: baseY), lq = CGPoint(x: xs.max()!, y: baseY)
+        let a = g.vertices[r.apex]!, b = g.vertices[r.left]!, c = g.vertices[r.right]!
+        let base = r.face.rawValue * 9
         let mapped: [CGPoint] = (0..<9).map { k in
-            let cell = g.cells[base + k]
-            let w = barycentric(cell.reduce(SIMD3<Float>(0, 0, 0), +) / 3, g.vertices[vs[0]]!, g.vertices[vs[1]]!,
-                                g.vertices[vs[2]]!)
-            return CGPoint(x: CGFloat(w.x) * target[0]!.x + CGFloat(w.y) * target[1]!.x + CGFloat(w.z) * target[2]!.x,
-                           y: CGFloat(w.x) * target[0]!.y + CGFloat(w.y) * target[1]!.y + CGFloat(w.z) * target[2]!.y)
+            let w = barycentric(g.centroids[base + k], a, b, c)
+            return CGPoint(x: CGFloat(w.x) * la.x + CGFloat(w.y) * lp.x + CGFloat(w.z) * lq.x,
+                           y: CGFloat(w.x) * la.y + CGFloat(w.y) * lp.y + CGFloat(w.z) * lq.y)
         }
-        return layout.map { l in
+        return cells.map(ScanCellLayout.centroid).map { l in
             base + (0..<9).min { hypot(mapped[$0].x - l.x, mapped[$0].y - l.y) < hypot(mapped[$1].x - l.x, mapped[$1].y - l.y) }!
         }
     }

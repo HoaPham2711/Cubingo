@@ -135,12 +135,19 @@ final class Cube3DController {
         simd_quatf(angle: basePitch, axis: SIMD3(1, 0, 0)) * simd_quatf(angle: viewYaw, axis: SIMD3(0, 1, 0))
     }
 
-    static func view(_ kind: PuzzleKind) -> (yaw: Float, pitch: Float) {
+    /// `posed` = màn quét / quét kiểm tra (khối theo tư thế người dùng cầm): Pyraminx nhìn gần thẳng mặt đang quét để
+    /// khối 3D khớp khung tam giác trên camera (thử máy 2026-11-29: góc 40° làm mặt quét trông xoay nghiêng).
+    static func view(_ kind: PuzzleKind, posed: Bool = false) -> (yaw: Float, pitch: Float) {
         switch kind {
         case .cube3: return (yaw, pitch)
-        case .pyraminx: return (-40 * .pi / 180, 20 * .pi / 180)
+        case .pyraminx:
+            let deg = Float.pi / 180
+            return posed ? (-12 * deg, 6 * deg) : (-40 * deg, 20 * deg)
         }
     }
+
+    /// Lần đặt tư thế gần nhất có tư thế (màn quét) không.
+    private var posed = false
     private var pieceEntities: [Int: Entity] = [:]
     /// Lõi đen của mỗi sticker (chỉ bật ở kiểu carbon).
     private var coreEntities: [ModelEntity] = []
@@ -274,11 +281,16 @@ final class Cube3DController {
 
     /// Đổi hướng ⇒ quay mượt; `token` mới + `replayFrom` ⇒ về tức thì `replayFrom` rồi diễn lại động tác.
     func setPose(_ p: Cube3DPose?, animated: Bool) {
+        posed = p != nil
+        let v = Self.view(geometry?.kind ?? .cube3, posed: posed)
+        let viewChanged = v.yaw != baseYaw || v.pitch != basePitch
+        baseYaw = v.yaw
+        basePitch = v.pitch
         let p = p ?? Cube3DPose(orientation: simd_quatf(angle: 0, axis: SIMD3(0, 1, 0)), token: poseToken ?? 0)
         // Đang kéo tay ⇒ bỏ lượt diễn lại (không giật khối khỏi tay người dùng).
         let replay = p.token != poseToken && poseToken != nil && p.replayFrom != nil && !dragging
         let yaw = p.viewFromLeft ? -baseYaw : baseYaw
-        let yawChanged = yaw != viewYaw
+        let yawChanged = yaw != viewYaw || viewChanged
         viewYaw = yaw
         guard p.orientation != poseOrientation || replay || yawChanged else {
             poseToken = p.token
@@ -458,7 +470,7 @@ final class Cube3DController {
         case .cube3: makeGlowFrames(n: 3)
         case .pyraminx: makePyraGlowFrames()
         }
-        let v = Self.view(kind)
+        let v = Self.view(kind, posed: posed)
         if v.yaw != baseYaw || v.pitch != basePitch {
             viewYaw = viewYaw == baseYaw ? v.yaw : -v.yaw
             baseYaw = v.yaw

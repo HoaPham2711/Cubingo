@@ -9,13 +9,21 @@ final class ScanCamera: ObservableObject {
     @Published private(set) var samples: [CubeRGB] = []
     /// Hai mẫu (giữa + viền) mỗi ô — màn quét gộp cả lần quét để quyết kiểu carbon.
     @Published private(set) var cells: [ScanCellSample] = []
-    let layout: ScanCellLayout
+    /// Khung ô đang lấy mẫu (đổi theo bước: Pyraminx mặt đáy hiện tam giác đỉnh chĩa xuống).
+    @Published private(set) var layout: ScanCellLayout
 
     init(kind: PuzzleKind = .cube3) {
         layout = ScanCellLayout.of(kind)
         #if targetEnvironment(simulator)
         seedFrame = ScanPreviewSeed.image(ScanProtocol.steps(for: kind)[0])
         #endif
+    }
+
+    func setLayout(_ l: ScanCellLayout) {
+        guard l != layout else { return }
+        layout = l
+        let sink = sink
+        queue.async { sink?.layout = l }
     }
 
     private func publish(_ c: [ScanCellSample]) {
@@ -107,6 +115,7 @@ final class ScanCamera: ObservableObject {
 
     /// Bước quét hiện tại chờ — chỉ nguồn giả trên Simulator dùng (đổi ảnh sau 0,8 s như người xoay khối).
     func expect(_ step: ScanStep) {
+        setLayout(step.layout)
         #if targetEnvironment(simulator)
         expectFrame(ScanPreviewSeed.image(step))
         #endif
@@ -114,6 +123,7 @@ final class ScanCamera: ObservableObject {
 
     /// Quét kiểm tra một mặt (lưới theo thứ tự đọc của mặt).
     func expect(_ face: PuzzleFace) {
+        setLayout(GuideCheckFlow.layout(face))
         #if targetEnvironment(simulator)
         expectFrame(ScanPreviewSeed.checkImage(face))
         #endif
@@ -175,7 +185,8 @@ final class ScanCamera: ObservableObject {
 /// Delegate trên queue camera: lấy mẫu, bỏ bớt khung để ≤ 15 lần/giây.
 final class ScanCameraSink: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private let onSamples: ([ScanCellSample]) -> Void
-    private let layout: ScanCellLayout
+    /// Chỉ đọc/ghi trên queue camera.
+    var layout: ScanCellLayout
     private var last: CFTimeInterval = 0
 
     init(layout: ScanCellLayout, onSamples: @escaping ([ScanCellSample]) -> Void) {

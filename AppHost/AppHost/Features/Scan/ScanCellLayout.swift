@@ -14,9 +14,15 @@ struct ScanCellLayout: Equatable {
 
     /// Tam giác đều đáy nằm ngang, cạnh = cạnh khung, căn giữa; 9 ô theo thứ tự ô Pyraminx (hàng trên → dưới,
     /// trái → phải).
-    static let triangle: ScanCellLayout = {
+    static let triangle = triangle(apexUp: true)
+    /// Tam giác đỉnh chĩa xuống (mặt đáy lật về phía mình); ô vẫn đánh số từ đỉnh (hàng đỉnh trước, trái → phải).
+    static let triangleDown = triangle(apexUp: false)
+
+    private static func triangle(apexUp: Bool) -> ScanCellLayout {
         let h = CGFloat(3).squareRoot() / 2
-        let a = CGPoint(x: 0.5, y: (1 - h) / 2), p = CGPoint(x: 0, y: (1 + h) / 2), q = CGPoint(x: 1, y: (1 + h) / 2)
+        let top = (1 - h) / 2, bottom = (1 + h) / 2
+        let a = CGPoint(x: 0.5, y: apexUp ? top : bottom)
+        let p = CGPoint(x: 0, y: apexUp ? bottom : top), q = CGPoint(x: 1, y: apexUp ? bottom : top)
         func g(_ i: Int, _ j: Int) -> CGPoint {
             CGPoint(x: a.x + CGFloat(i) / 3 * (p.x - a.x) + CGFloat(j) / 3 * (q.x - p.x),
                     y: a.y + CGFloat(i) / 3 * (p.y - a.y) + CGFloat(j) / 3 * (q.y - p.y))
@@ -29,7 +35,10 @@ struct ScanCellLayout: Equatable {
             }
         }
         return ScanCellLayout(cells: cells)
-    }()
+    }
+
+    /// Ba đỉnh của khung tam giác 9 ô (đỉnh lẻ, đáy trái, đáy phải) — ô 0 chứa đỉnh lẻ, ô 4/8 chứa hai đỉnh đáy.
+    var triangleOutline: [CGPoint] { [cells[0][0], cells[4][1], cells[8][2]] }
 
     static func square(_ n: Int) -> ScanCellLayout {
         let s = 1 / CGFloat(n)

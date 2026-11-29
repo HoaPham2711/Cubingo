@@ -7,6 +7,8 @@ struct ScanStep: Equatable {
     let turn: ScanTurn
     let orientation: simd_quatf
     let image: [Int]
+    /// Khung ô trên camera ở bước này (3×3: lưới vuông; Pyraminx: tam giác đỉnh lên / đỉnh xuống theo tư thế).
+    var layout: ScanCellLayout = .square(3)
 }
 
 /// Giao thức quét 3×3: F, (xoay trái) R, B, L, (lật mặt trên về phía mình) U, (lật tiếp 180°) D — 6 lần bấm, không
