@@ -85,7 +85,7 @@ struct ScanReviewView: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: isGood ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                 .foregroundColor(isGood ? DSColor.statusGood : DSColor.statusWarning)
-            Text(ScanReviewText.message(outcome, palette: model.palette, kind: model.kind))
+            Text(ScanReviewText.message(outcome, palette: model.palette, kind: model.kind, fixed: model.autoCorrected.count))
                 .foregroundColor(DSColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
         }

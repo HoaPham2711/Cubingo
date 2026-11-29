@@ -28,9 +28,13 @@ enum PyraClusterer {
         }
         var label = [Int](repeating: 0, count: 4)
         for (l, k) in order.enumerated() { label[k] = l }
-        let stickers = r.assignment.map { CubeColor(raw: UInt8(label[$0])) }
         var colors: [CubeColor: CubeRGB] = [:]
         for k in 0..<4 { colors[CubeColor(raw: UInt8(label[k]))] = r.means[k] }
+        // Trạng thái hợp lệ khớp mẫu nhất (tự sửa vài ô đọc nhầm).
+        let decoded = PyraDecoder.decode(r.samples, centroids: (0..<4).map { colors[CubeColor(raw: UInt8($0))]! })
+        let stickers = decoded.facelets.stickers
+        var confidence = r.confidence
+        for i in decoded.corrected { confidence[i] = 0 }
         var ambiguous: (CubeColor, CubeColor)?
         search: for a in 0..<4 {
             for b in (a + 1)..<4 where CubeColorMath.deltaE(r.means[a], r.means[b]) < ScanClusterer.ambiguousCenterDeltaE {
@@ -38,8 +42,10 @@ enum PyraClusterer {
                 break search
             }
         }
-        return ScanResult(facelets: .pyra(PyraFacelets(stickers: stickers)), palette: CubePalette(colors: colors),
-                          confidence: r.confidence, ambiguousCenters: ambiguous, whiteReference: whiteRef)
+        var result = ScanResult(facelets: .pyra(PyraFacelets(stickers: stickers)), palette: CubePalette(colors: colors),
+                                confidence: confidence, ambiguousCenters: ambiguous, whiteReference: whiteRef)
+        result.corrected = decoded.corrected
+        return result
     }
 
     private struct Run {
@@ -49,6 +55,8 @@ enum PyraClusterer {
         var means: [CubeRGB]
         var rawMeans: [CubeRGB]
         var confidence: [Double]
+        /// Mẫu đã dùng để gom (sau cân trắng nếu có).
+        var samples: [CubeRGB]
     }
 
     private static func run(_ samples: [CubeRGB], raw: [CubeRGB]? = nil) -> Run {
@@ -86,6 +94,6 @@ enum PyraClusterer {
             return second - mine
         }
         return Run(assignment: assignment, centroids: centroids, means: (0..<4).map { mean(samples, $0) },
-                   rawMeans: (0..<4).map { mean(raw ?? samples, $0) }, confidence: confidence)
+                   rawMeans: (0..<4).map { mean(raw ?? samples, $0) }, confidence: confidence, samples: samples)
     }
 }

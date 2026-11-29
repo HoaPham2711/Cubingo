@@ -65,7 +65,7 @@ final class FlowModel: ObservableObject {
         scan = r
         let review = ScanReviewModel(scan: r)
         switch review.validate() {
-        case .ok(let f), .autoFixed(let f):
+        case .ok(let f) where r.corrected.isEmpty, .autoFixed(let f) where r.corrected.isEmpty:
             finishScan(f, palette: review.palette, white: review.whiteReference)
         default:
             path.append(.review(manual: false))

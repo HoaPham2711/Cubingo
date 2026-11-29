@@ -17,6 +17,8 @@ final class ScanReviewModel: ObservableObject {
     @Published private(set) var palette: CubePalette
     @Published private(set) var issue: CubeIssue?
     @Published private(set) var suspects: Set<Int> = []
+    /// Ô bộ giải mẫu đã tự sửa và người dùng chưa chạm (tô cam kể cả khi khối hợp lệ).
+    @Published private(set) var autoCorrected: Set<Int> = []
     let isManual: Bool
     let kind: PuzzleKind
     /// Mốc cân trắng của lần quét (nhập tay ⇒ `nil`).
@@ -34,6 +36,7 @@ final class ScanReviewModel: ObservableObject {
     init(scan: ScanResult) {
         kind = scan.facelets.kind
         facelets = scan.facelets.stickers.map { Optional($0) }
+        autoCorrected = scan.corrected
         palette = scan.palette
         confidence = scan.confidence
         isManual = false
@@ -96,6 +99,7 @@ final class ScanReviewModel: ObservableObject {
         confidence?[index] = 100
         if let (a, b) = pendingAmbiguous, [a.rawValue, b.rawValue].contains(index / 9) { pendingAmbiguous = nil }
         suspects.remove(index)
+        autoCorrected.remove(index)
     }
 
     /// Nhập tay: đổi màu tâm sang tên khác (không đen, không trùng tâm khác).
@@ -130,7 +134,7 @@ final class ScanReviewModel: ObservableObject {
         let f = PuzzleState.make(kind, stickers: facelets.map { $0! })
         guard let found = PuzzleValidation.firstIssue(f, confidence: confidence) else {
             issue = nil
-            suspects = []
+            suspects = autoCorrected
             return .ok(f)
         }
         if !isManual, !Self.isColorCount(found), let fixed = PuzzleValidation.repairScanOrientation(f) {
@@ -157,8 +161,10 @@ final class ScanReviewModel: ObservableObject {
 /// Chữ thông báo của màn kiểm tra (chép đúng spec 5.4).
 enum ScanReviewText {
     /// Pyraminx: "triangle"/"puzzle" thay cho "square"/"cube"; `nil` ⇒ dùng chữ chung.
-    private static func pyraMessage(_ o: ScanReviewOutcome, palette: CubePalette) -> String? {
+    private static func pyraMessage(_ o: ScanReviewOutcome, palette: CubePalette, fixed: Int) -> String? {
         switch o {
+        case .ok where fixed > 0, .autoFixed where fixed > 0:
+            return String(localized: "\(fixed) triangles looked off, so we fixed them. Check the orange ones, then continue.")
         case .incomplete(let missing):
             return String(localized: "\(missing) triangles left to fill.")
         case .ambiguousCenters:
@@ -184,8 +190,8 @@ enum ScanReviewText {
         }
     }
 
-    static func message(_ o: ScanReviewOutcome, palette: CubePalette, kind: PuzzleKind = .cube3) -> String {
-        if kind == .pyraminx, let s = pyraMessage(o, palette: palette) { return s }
+    static func message(_ o: ScanReviewOutcome, palette: CubePalette, kind: PuzzleKind = .cube3, fixed: Int = 0) -> String {
+        if kind == .pyraminx, let s = pyraMessage(o, palette: palette, fixed: fixed) { return s }
         switch o {
         case .ok, .autoFixed:
             return String(localized: "Looks right — let's go!")

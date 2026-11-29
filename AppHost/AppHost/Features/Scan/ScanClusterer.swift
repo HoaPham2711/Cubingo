@@ -13,11 +13,13 @@ struct ScanResult: Equatable {
     var whiteReference: CubeRGB? = nil
     /// Kiểu màu của khối (carbon ⇒ màu lấy ở viền ô; khối 3D vẽ ô đen viền màu).
     var style: ScanStyle = .solid
+    /// Ô bộ giải mẫu đã tự sửa sang màu khác màu gần nhất (Pyraminx) — màn kiểm tra tô cam.
+    var corrected: Set<Int> = []
 
     static func == (a: ScanResult, b: ScanResult) -> Bool {
         a.facelets == b.facelets && a.palette == b.palette && a.confidence == b.confidence
             && a.ambiguousCenters?.0 == b.ambiguousCenters?.0 && a.ambiguousCenters?.1 == b.ambiguousCenters?.1
-            && a.whiteReference == b.whiteReference && a.style == b.style
+            && a.whiteReference == b.whiteReference && a.style == b.style && a.corrected == b.corrected
     }
 }
 
