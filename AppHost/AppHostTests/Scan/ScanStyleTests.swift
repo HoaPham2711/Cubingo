@@ -118,4 +118,39 @@ final class ScanStyleTests: XCTestCase {
         XCTAssertEqual(m.result?.style, .carbon)
         XCTAssertEqual(m.result?.facelets, .cube(f))
     }
+
+    /// Review cuối: chụp xa/nghiêng ⇒ dải viền lẫn VÂN CARBON (xám, sáng hơn nhựa xanh/đỏ) gấp 1–2 lần ⇒ vẫn carbon, đúng màu.
+    func testVienCarbonLanVanCarbon() {
+        for k in [1, 2] {
+            let cells = ScanCarbonFixtures.all.map { c -> ScanCellSample in
+                let extra = Array((0..<k).flatMap { _ in c.center + c.center })
+                return ScanSampler.cellSample(center: c.center, rim: c.rim + extra)
+            }
+            XCTAssertEqual(ScanStyle.detect(cells), .carbon, "×\(k)")
+            for (c, s) in zip(ScanCarbonFixtures.all, cells) {
+                let name = CubeColorName.nearest(ScanStyle.carbon.color(s))
+                XCTAssertTrue(Self.expected[c.name]!.contains(name), "\(c.name) ×\(k) ra \(name)")
+            }
+        }
+    }
+
+    /// Review cuối: một khung lẻ dưới ngưỡng 2/3 ô carbon không đổi màu sống khi cả lần quét đã là carbon.
+    @MainActor
+    func testMauSongTheoKieuCaLanQuet() {
+        var rng = CubeRandom(seed: 21)
+        let centers = Dictionary(uniqueKeysWithValues: CubeFace.allCases.map { ($0, CubeColor($0)) })
+        let f = CubeRandom.state(using: &rng).facelets(centers: centers)
+        let rims = ScanFixtures.samples(for: f, palette: .manualDefault, .daylight, seed: 5)
+        let grey = CubeRGB(r: 0.33, g: 0.33, b: 0.36)
+        let m = ScanCaptureModel()
+        let st = ScanProtocol.cube3
+        for _ in 0..<30 { m.observe(cells: st[0].image.map { ScanCellSample(center: grey, rim: rims[$0]) }) }
+        m.capture()
+        // Khung kế: chỉ 5/9 ô đọc ra lõi xám (4 ô lõi lẫn màu) ⇒ riêng khung này dưới ngưỡng carbon.
+        let next = st[1].image.enumerated().map { k, i in
+            ScanCellSample(center: k < 5 ? grey : rims[i], rim: rims[i])
+        }
+        m.observe(cells: next)
+        XCTAssertEqual(m.live, st[1].image.map { rims[$0] })
+    }
 }

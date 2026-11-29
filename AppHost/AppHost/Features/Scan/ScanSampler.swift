@@ -43,15 +43,22 @@ enum ScanSampler {
         return CubeRGB(r: Double(sr) / d, g: Double(sg) / d, b: Double(sb) / d)
     }
 
-    /// Dải độ sáng của dải viền ở kiểu carbon: viền nhựa sáng hơn vân carbon và khe ⇒ lấy 35 % sáng nhất trừ 5 % chói.
-    static let rimLumaBand: ClosedRange<Double> = 0.60...0.95
+    /// Dải "điểm nhựa" của dải viền ở kiểu carbon: lấy 25 % điểm cao nhất, bỏ 3 % cao nhất (vệt chói).
+    static let rimScoreBand: ClosedRange<Double> = 0.72...0.97
 
-    /// Màu viền: trung bình dải sáng của dải viền (bỏ vân carbon, khe tối, vệt chói).
+    /// Điểm nhựa của một pixel = C* + ½·L*: nhựa màu (nhiều sắc) và nhựa trắng (rất sáng) vượt vân carbon (xám vừa) và
+    /// khe tối. Chọn theo độ sáng thôi thì vân carbon (sáng hơn nhựa xanh/đỏ) lẫn vào khi chụp xa/nghiêng (review cuối).
+    static func plasticScore(_ p: (Int, Int, Int)) -> Double {
+        let c = CubeRGB(r: Double(p.0) / 255, g: Double(p.1) / 255, b: Double(p.2) / 255)
+        return CubeColorMath.chroma(c) + CubeColorMath.lab(c).x / 2
+    }
+
+    /// Màu viền: trung bình dải điểm nhựa cao của dải viền (bỏ vân carbon, khe tối, vệt chói).
     static func rimColor(_ px: [(Int, Int, Int)]) -> CubeRGB {
         guard !px.isEmpty else { return CubeRGB(r: 0, g: 0, b: 0) }
-        let sorted = px.sorted { ($0.0 * 299 + $0.1 * 587 + $0.2 * 114) < ($1.0 * 299 + $1.1 * 587 + $1.2 * 114) }
-        let lo = min(Int(Double(sorted.count) * rimLumaBand.lowerBound), sorted.count - 1)
-        let hi = max(Int(Double(sorted.count) * rimLumaBand.upperBound), lo + 1)
+        let sorted = px.map { ($0, plasticScore($0)) }.sorted { $0.1 < $1.1 }.map(\.0)
+        let lo = min(Int(Double(sorted.count) * rimScoreBand.lowerBound), sorted.count - 1)
+        let hi = max(Int(Double(sorted.count) * rimScoreBand.upperBound), lo + 1)
         var sr = 0, sg = 0, sb = 0
         for p in sorted[lo..<min(hi, sorted.count)] { sr += p.0; sg += p.1; sb += p.2 }
         let d = Double(min(hi, sorted.count) - lo) * 255

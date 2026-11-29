@@ -60,7 +60,9 @@ final class ScanCaptureModel: ObservableObject {
     /// Hai mẫu mỗi ô của một khung camera; màu sống theo kiểu nhận ra ở khung đó.
     func observe(cells c: [ScanCellSample]) {
         guard c.count == cells else { return }
-        let s = Self.resolve(c)
+        // Kiểu theo cả lần quét (các mặt đã chụp + khung này): một khung lẻ không lật kiểu màu (review cuối).
+        let style = ScanStyle.detect(imageCells.flatMap { $0 } + c)
+        let s = c.map(style.color)
         if awaitingTurn {
             liveCells = c
             live = s
@@ -80,7 +82,7 @@ final class ScanCaptureModel: ObservableObject {
         liveCells = zip(liveCells, c).map { o, n in
             ScanCellSample(center: Self.smooth([o.center], [n.center])[0], rim: Self.smooth([o.rim], [n.rim])[0])
         }
-        live = Self.resolve(liveCells)
+        live = liveCells.map(style.color)
     }
 
     static func resolve(_ c: [ScanCellSample]) -> [CubeRGB] {
