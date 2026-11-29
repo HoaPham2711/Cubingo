@@ -5,13 +5,16 @@ import Foundation
 /// trắng (L* > 50, C* < 40) ⇒ cân trắng theo nhóm đó rồi gom lại. Nhãn 0…3 xếp theo hue tăng dần (xác định).
 enum PyraClusterer {
     static let rounds = 6
+    /// Nhóm làm mốc cân trắng phải gần như không màu: viền nhựa xanh dương chụp thật có C* ≈ 40 (BonGao 2026-11-29) —
+    /// ngưỡng 40 của 3×3 (tâm trắng dưới đèn vàng) làm cân trắng theo xanh dương, mọi màu lệch.
+    static let whiteMaxChroma = 22.0
 
     static func cluster(_ samples: [CubeRGB]) -> ScanResult {
         precondition(samples.count == 36, "cần 36 mẫu")
         var r = run(samples)
         var whiteRef: CubeRGB?
         if let w = r.centroids.indices.first(where: {
-            CubeColorMath.lab(r.rawMeans[$0]).x > 50 && CubeColorMath.chroma(r.rawMeans[$0]) < ScanClusterer.whiteReferenceMaxChroma
+            CubeColorMath.lab(r.rawMeans[$0]).x > 50 && CubeColorMath.chroma(r.rawMeans[$0]) < whiteMaxChroma
         }) {
             whiteRef = r.rawMeans[w]
             r = run(CubeColorMath.whiteBalanced(samples, white: r.rawMeans[w]), raw: samples)

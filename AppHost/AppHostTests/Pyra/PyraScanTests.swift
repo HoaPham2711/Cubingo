@@ -72,6 +72,18 @@ final class PyraScanTests: XCTestCase {
         XCTAssertGreaterThan(down[0].y, down[1].y, "khung đỉnh xuống: đỉnh ở dưới")
     }
 
+    /// Màn kiểm màu vẽ 4 mặt riêng, mỗi mặt đúng hướng và thứ tự như lúc quét (người dùng sửa đúng cái mình đã thấy).
+    func testManKiemMauVeTungMatNhuLucQuet() {
+        let faces = PyraNetView.faces
+        XCTAssertEqual(faces.count, 4)
+        XCTAssertEqual(faces.flatMap { f in f.cells.map { $0.facelet } }.sorted(), Array(0..<36))
+        for (f, st) in zip(faces, steps) {
+            XCTAssertEqual(f.cells.map { $0.facelet }, st.image)
+            XCTAssertEqual(f.cells.map { $0.polygon }, st.layout.cells)
+        }
+        XCTAssertEqual(faces[3].cells.map { $0.polygon }, ScanCellLayout.triangleDown.cells, "mặt đáy đỉnh xuống như lúc quét")
+    }
+
     /// Ghép lại từ 4 ảnh = đúng 36 mẫu.
     func testGhepAnh() {
         let f = PyraFacelets.scrambled(seed: 4)
