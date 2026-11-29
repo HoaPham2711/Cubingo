@@ -26,6 +26,9 @@ final class ScanCaptureModel: ObservableObject {
     @Published private(set) var result: ScanResult?
     /// Ảnh đã chụp theo thứ tự bước.
     private var images: [[CubeRGB]] = []
+    /// Hai mẫu mỗi ô của từng ảnh đã chụp (quyết kiểu carbon khi xong).
+    private var imageCells: [[ScanCellSample]] = []
+    private var liveCells: [ScanCellSample] = []
     /// Số khung LIÊN TIẾP có tâm khác mặt vừa chụp (một khung nhiễu không tính là đã xoay).
     private var turnedFrames = 0
 
@@ -47,9 +50,17 @@ final class ScanCaptureModel: ObservableObject {
     var capturedCount: Int { images.count }
     var canUndo: Bool { !images.isEmpty }
 
+    /// Mẫu màu đã chọn sẵn (không phân biệt giữa/viền) — nguồn giả, test.
     func observe(_ s: [CubeRGB]) {
-        guard s.count == cells else { return }
+        observe(cells: s.map { ScanCellSample(center: $0, rim: $0) })
+    }
+
+    /// Hai mẫu mỗi ô của một khung camera; màu sống theo kiểu nhận ra ở khung đó.
+    func observe(cells c: [ScanCellSample]) {
+        guard c.count == cells else { return }
+        let s = Self.resolve(c)
         if awaitingTurn {
+            liveCells = c
             live = s
             guard let last = images.last, !ScanFaceRules.isSameFace(s, last, kind: kind) else {
                 turnedFrames = 0
@@ -59,11 +70,20 @@ final class ScanCaptureModel: ObservableObject {
             if turnedFrames >= Self.turnFrames { awaitingTurn = false }
             return
         }
-        guard live.count == cells else {
+        guard liveCells.count == cells else {
+            liveCells = c
             live = s
             return
         }
-        live = Self.smooth(live, s)
+        liveCells = zip(liveCells, c).map { o, n in
+            ScanCellSample(center: Self.smooth([o.center], [n.center])[0], rim: Self.smooth([o.rim], [n.rim])[0])
+        }
+        live = Self.resolve(liveCells)
+    }
+
+    static func resolve(_ c: [ScanCellSample]) -> [CubeRGB] {
+        let style = ScanStyle.detect(c)
+        return c.map(style.color)
     }
 
     /// Trung bình trượt hàm mũ một khung.
@@ -82,6 +102,7 @@ final class ScanCaptureModel: ObservableObject {
             return .duplicate(steps[i].face)
         }
         images.append(live)
+        imageCells.append(liveCells)
         stepIndex = images.count
         awaitingTurn = true
         turnedFrames = 0
@@ -89,9 +110,12 @@ final class ScanCaptureModel: ObservableObject {
     }
 
     private func finish() -> ScanCaptureOutcome {
-        let samples = ScanProtocol.assemble(images, kind: kind)
+        // Kiểu màu quyết theo MỌI ô của cả lần quét (một khung lẻ không đổi được kiểu).
+        let style = ScanStyle.detect(imageCells.flatMap { $0 })
+        let samples = ScanProtocol.assemble(imageCells.map { $0.map(style.color) }, kind: kind)
         AppInternalScanLog.record(samples)
-        let r = ScanClusterer.cluster(samples, kind: kind)
+        var r = ScanClusterer.cluster(samples, kind: kind)
+        r.style = style
         result = r
         return .finished(r)
     }
@@ -99,18 +123,22 @@ final class ScanCaptureModel: ObservableObject {
     func undoLast() {
         guard canUndo else { return }
         images.removeLast()
+        imageCells.removeLast()
         stepIndex = images.count
         awaitingTurn = false
         result = nil
         live = []
+        liveCells = []
     }
 
     func reset() {
         images = []
+        imageCells = []
         stepIndex = 0
         awaitingTurn = false
         result = nil
         live = []
+        liveCells = []
     }
 
     /// Màu cho khối 3D: các mặt đã chụp + màu sống của mặt đang quét (khi không chờ xoay).

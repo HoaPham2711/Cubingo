@@ -15,6 +15,8 @@ enum FlowMode {
 final class FlowModel: ObservableObject {
     @Published var path: [FlowRoute] = []
     @Published private(set) var puzzle: FlowPuzzle?
+    /// Kiểu màu của lần quét đang dùng (nhập tay ⇒ solid).
+    var style: ScanStyle { scan?.style ?? .solid }
     /// Loại khối đang giải (chưa chọn ⇒ 3×3).
     var kind: PuzzleKind { puzzle?.kind ?? .cube3 }
     /// Kết quả quét gần nhất (màn kiểm tra đọc).

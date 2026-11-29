@@ -27,7 +27,7 @@ struct ScanView: View {
     @ObservedObject var flow: FlowModel
     let deps: FlowDependencies
 
-    @StateObject private var camera = ScanCamera()
+    @StateObject private var camera: ScanCamera
     @StateObject private var model: ScanCaptureModel
     @State private var tip: ScanLightTip?
     @State private var arrowToken = 0
@@ -42,6 +42,7 @@ struct ScanView: View {
         self.flow = flow
         self.deps = deps
         _model = StateObject(wrappedValue: ScanCaptureModel(kind: flow.kind))
+        _camera = StateObject(wrappedValue: ScanCamera(kind: flow.kind))
     }
 
     var body: some View {
@@ -59,10 +60,10 @@ struct ScanView: View {
             camera.lockWhiteBalance(model.capturedCount > 0)
         }
         .onDisappear { camera.stop() }
-        .onReceive(camera.$samples) { s in
-            guard s.count == 9 else { return }
-            model.observe(s)
-            tip = ScanLighting.tip(s)
+        .onReceive(camera.$cells) { c in
+            guard c.count == model.kind.cellsPerFace else { return }
+            model.observe(cells: c)
+            tip = ScanLighting.tip(ScanCaptureModel.resolve(c))
         }
         .onChange(of: model.stepIndex) { _, _ in
             camera.expect(model.step)

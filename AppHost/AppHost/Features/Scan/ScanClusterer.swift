@@ -11,11 +11,13 @@ struct ScanResult: Equatable {
     /// Mẫu thô của tâm dùng làm mốc cân trắng (`nil` ⇒ không cân trắng). Quét kiểm tra sau chặng cân trắng bằng mốc
     /// này để so được với `palette` (đã cân trắng).
     var whiteReference: CubeRGB? = nil
+    /// Kiểu màu của khối (carbon ⇒ màu lấy ở viền ô; khối 3D vẽ ô đen viền màu).
+    var style: ScanStyle = .solid
 
     static func == (a: ScanResult, b: ScanResult) -> Bool {
         a.facelets == b.facelets && a.palette == b.palette && a.confidence == b.confidence
             && a.ambiguousCenters?.0 == b.ambiguousCenters?.0 && a.ambiguousCenters?.1 == b.ambiguousCenters?.1
-            && a.whiteReference == b.whiteReference
+            && a.whiteReference == b.whiteReference && a.style == b.style
     }
 }
 

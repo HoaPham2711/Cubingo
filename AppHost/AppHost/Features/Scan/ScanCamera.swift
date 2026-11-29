@@ -5,7 +5,24 @@ import QuartzCore
 /// ≤ 15 lần/giây. Simulator không có camera ⇒ phát lưới của `ScanPreviewSeed` (đi hết luồng, chụp ảnh UI).
 @MainActor
 final class ScanCamera: ObservableObject {
+    /// Màu mỗi ô theo kiểu nhận ra ở CHÍNH khung này (đèn, nhắc sáng, quét kiểm tra).
     @Published private(set) var samples: [CubeRGB] = []
+    /// Hai mẫu (giữa + viền) mỗi ô — màn quét gộp cả lần quét để quyết kiểu carbon.
+    @Published private(set) var cells: [ScanCellSample] = []
+    let layout: ScanCellLayout
+
+    init(kind: PuzzleKind = .cube3) {
+        layout = ScanCellLayout.of(kind)
+        #if targetEnvironment(simulator)
+        seedFrame = ScanPreviewSeed.image(ScanProtocol.steps(for: kind)[0])
+        #endif
+    }
+
+    private func publish(_ c: [ScanCellSample]) {
+        cells = c
+        let style = ScanStyle.detect(c)
+        samples = c.map(style.color)
+    }
     @Published private(set) var torchOn = false
     private var device: AVCaptureDevice?
     /// Hệ số cân bằng trắng của lần khoá đầu — khoá lại (quay về màn quét, Undo) dùng đúng hệ số này để mọi mặt cùng
@@ -21,7 +38,7 @@ final class ScanCamera: ObservableObject {
     private var configured = false
     #if targetEnvironment(simulator)
     private var seedTask: Task<Void, Never>?
-    private var seedFrame: [CubeRGB] = ScanPreviewSeed.image(ScanProtocol.cube3[0])
+    private var seedFrame: [CubeRGB]
     #endif
 
     /// Có lớp xem trước camera thật (device) hay không (Simulator: khung giả).
@@ -131,8 +148,8 @@ final class ScanCamera: ObservableObject {
         let output = AVCaptureVideoDataOutput()
         output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
         output.alwaysDiscardsLateVideoFrames = true
-        let sink = ScanCameraSink { [weak self] s in
-            Task { @MainActor in self?.samples = s }
+        let sink = ScanCameraSink(layout: layout) { [weak self] s in
+            Task { @MainActor in self?.publish(s) }
         }
         self.sink = sink
         output.setSampleBufferDelegate(sink, queue: queue)
@@ -147,7 +164,7 @@ final class ScanCamera: ObservableObject {
         seedTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                self.samples = self.frozenFrame ?? self.seedFrame
+                self.publish((self.frozenFrame ?? self.seedFrame).map { ScanCellSample(center: $0, rim: $0) })
                 try? await Task.sleep(nanoseconds: 100_000_000)
             }
         }
@@ -157,10 +174,12 @@ final class ScanCamera: ObservableObject {
 
 /// Delegate trên queue camera: lấy mẫu, bỏ bớt khung để ≤ 15 lần/giây.
 final class ScanCameraSink: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
-    private let onSamples: ([CubeRGB]) -> Void
+    private let onSamples: ([ScanCellSample]) -> Void
+    private let layout: ScanCellLayout
     private var last: CFTimeInterval = 0
 
-    init(onSamples: @escaping ([CubeRGB]) -> Void) {
+    init(layout: ScanCellLayout, onSamples: @escaping ([ScanCellSample]) -> Void) {
+        self.layout = layout
         self.onSamples = onSamples
     }
 
@@ -169,6 +188,6 @@ final class ScanCameraSink: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
         let now = CACurrentMediaTime()
         guard now - last >= 1.0 / 15, let pb = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         last = now
-        onSamples(ScanSampler.sample(pb, n: 3))
+        onSamples(ScanSampler.sample(pb, layout: layout))
     }
 }

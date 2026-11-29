@@ -54,7 +54,7 @@ struct HomeView: View {
                 GuideView(session: session, palette: palette, prefs: deps.prefs,
                           onFinish: { flow.didFinishGuide() },
                           check: session.mode == .teach
-                              ? GuideCheckHooks(deps: deps, white: flow.whiteReference,
+                              ? GuideCheckHooks(deps: deps, white: flow.whiteReference, style: flow.style,
                                                 onMatched: { flow.checkMatched() },
                                                 onSkipped: { flow.checkSkipped() },
                                                 onRescan: { flow.startRescan() })

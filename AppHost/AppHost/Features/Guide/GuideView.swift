@@ -26,7 +26,8 @@ struct GuideView: View {
     var body: some View {
         Group {
             if checking, let check, case .stageDone(let kind) = session.phase {
-                GuideCheckPanel(session: session, kind: kind, palette: palette, white: check.white, deps: check.deps,
+                GuideCheckPanel(session: session, kind: kind, palette: palette, white: check.white, style: check.style,
+                                deps: check.deps,
                                 onMatched: { checking = false; check.onMatched() },
                                 onSkip: { checking = false; check.onSkipped() },
                                 onRescan: { checking = false; check.onRescan() })
@@ -257,6 +258,7 @@ struct GuideView: View {
 struct GuideCheckHooks {
     let deps: FlowDependencies
     let white: CubeRGB?
+    var style: ScanStyle = .solid
     let onMatched: () -> Void
     let onSkipped: () -> Void
     let onRescan: () -> Void
