@@ -8,7 +8,8 @@ enum FlowPuzzle: String, CaseIterable {
     var kind: PuzzleKind? {
         switch self {
         case .cube3: return .cube3
-        case .cube2, .pyramid, .cube4: return nil
+        case .pyramid: return .pyraminx
+        case .cube2, .cube4: return nil
         }
     }
 

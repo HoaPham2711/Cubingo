@@ -156,7 +156,36 @@ final class ScanReviewModel: ObservableObject {
 
 /// Chữ thông báo của màn kiểm tra (chép đúng spec 5.4).
 enum ScanReviewText {
-    static func message(_ o: ScanReviewOutcome, palette: CubePalette) -> String {
+    /// Pyraminx: "triangle"/"puzzle" thay cho "square"/"cube"; `nil` ⇒ dùng chữ chung.
+    private static func pyraMessage(_ o: ScanReviewOutcome, palette: CubePalette) -> String? {
+        switch o {
+        case .incomplete(let missing):
+            return String(localized: "\(missing) triangles left to fill.")
+        case .ambiguousCenters:
+            return String(localized: "Two colors look the same. Tap the triangles to fix them.")
+        case .issue(let i):
+            switch i {
+            case let .colorCount(over, under, overCount, underCount, _):
+                let overName = palette.name(over), underName = palette.name(under)
+                return String(localized:
+                    "You have \(overCount) \(overName) and \(underCount) \(underName). One triangle is probably wrong.")
+            case .impossiblePiece:
+                return String(localized: "These triangles can't be on the same piece. Check their colors.")
+            case .flippedEdge:
+                return String(localized:
+                    "One edge is flipped — this happens when a puzzle was taken apart and put back. Flip that edge to fix it.")
+            case .swappedPieces:
+                return String(localized: "Two edges are swapped — this happens when a puzzle was taken apart and put back.")
+            case .twistedCorner:
+                return nil
+            }
+        case .ok, .autoFixed:
+            return nil
+        }
+    }
+
+    static func message(_ o: ScanReviewOutcome, palette: CubePalette, kind: PuzzleKind = .cube3) -> String {
+        if kind == .pyraminx, let s = pyraMessage(o, palette: palette) { return s }
         switch o {
         case .ok, .autoFixed:
             return String(localized: "Looks right — let's go!")

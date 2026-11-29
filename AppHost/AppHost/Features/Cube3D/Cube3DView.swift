@@ -128,8 +128,18 @@ final class Cube3DController {
     /// Hướng đích của khối (góc nhìn chuẩn × tư thế), chưa tính kéo tay.
     var targetOrientation: simd_quatf { rest * poseOrientation }
     private var viewYaw = Cube3DController.yaw
+    /// Góc nhìn chuẩn theo loại khối (3×3: lệch 35° sang R, nâng 30°; Pyraminx: thấy f + một phần r).
+    private var baseYaw = Cube3DController.yaw
+    private var basePitch = Cube3DController.pitch
     private var rest: simd_quatf {
-        simd_quatf(angle: Self.pitch, axis: SIMD3(1, 0, 0)) * simd_quatf(angle: viewYaw, axis: SIMD3(0, 1, 0))
+        simd_quatf(angle: basePitch, axis: SIMD3(1, 0, 0)) * simd_quatf(angle: viewYaw, axis: SIMD3(0, 1, 0))
+    }
+
+    static func view(_ kind: PuzzleKind) -> (yaw: Float, pitch: Float) {
+        switch kind {
+        case .cube3: return (yaw, pitch)
+        case .pyraminx: return (-40 * .pi / 180, 20 * .pi / 180)
+        }
     }
     private var pieceEntities: [Int: Entity] = [:]
     /// Lõi đen của mỗi sticker (chỉ bật ở kiểu carbon).
@@ -267,7 +277,7 @@ final class Cube3DController {
         let p = p ?? Cube3DPose(orientation: simd_quatf(angle: 0, axis: SIMD3(0, 1, 0)), token: poseToken ?? 0)
         // Đang kéo tay ⇒ bỏ lượt diễn lại (không giật khối khỏi tay người dùng).
         let replay = p.token != poseToken && poseToken != nil && p.replayFrom != nil && !dragging
-        let yaw = p.viewFromLeft ? -Self.yaw : Self.yaw
+        let yaw = p.viewFromLeft ? -baseYaw : baseYaw
         let yawChanged = yaw != viewYaw
         viewYaw = yaw
         guard p.orientation != poseOrientation || replay || yawChanged else {
@@ -385,6 +395,32 @@ final class Cube3DController {
         }
     }
 
+    private func makePyraGlowFrames() {
+        glowEntities.values.forEach { $0.removeFromParent() }
+        glowEntities = [:]
+        let g = PyraGeometry.shared, k = Pyra3DGeometry.scale
+        let mat = UnlitMaterial(color: Cube3DArrow.color)
+        for face in PyraFace.allCases {
+            let c = g.corners[face]!
+            let n = g.normals[face]!
+            let vs = [c.apex, c.left, c.right].map { g.vertices[$0]! * k + n * 0.05 }
+            let root = Entity()
+            for i in 0..<3 {
+                let a = vs[i], b = vs[(i + 1) % 3]
+                let dir = simd_normalize(b - a)
+                let bar = ModelEntity(mesh: .generateBox(width: simd_distance(a, b) + 0.07, height: 0.07, depth: 0.04),
+                                      materials: [mat])
+                bar.position = (a + b) / 2
+                let y = simd_normalize(simd_cross(n, dir))
+                bar.orientation = simd_quatf(simd_float3x3(columns: (dir, y, simd_cross(dir, y))))
+                root.addChild(bar)
+            }
+            root.isEnabled = false
+            cubeRoot.addChild(root)
+            glowEntities[.pyra(face)] = root
+        }
+    }
+
     // MARK: - Dựng
 
     private static let identity = simd_quatf(angle: 0, axis: SIMD3(0, 1, 0))
@@ -420,7 +456,14 @@ final class Cube3DController {
         }
         switch kind {
         case .cube3: makeGlowFrames(n: 3)
-        case .pyraminx: preconditionFailure("TODO-PYRA Task 11")
+        case .pyraminx: makePyraGlowFrames()
+        }
+        let v = Self.view(kind)
+        if v.yaw != baseYaw || v.pitch != basePitch {
+            viewYaw = viewYaw == baseYaw ? v.yaw : -v.yaw
+            baseYaw = v.yaw
+            basePitch = v.pitch
+            if !dragging { cubeRoot.orientation = targetOrientation }
         }
         glowFace = nil
         let light = DirectionalLight()
@@ -505,7 +548,7 @@ final class Cube3DController {
             let a: Entity
             switch highlight {
             case .cube(let m): a = Cube3DArrow.make(m, half: 1.5)
-            case .pyra: preconditionFailure("TODO-PYRA Task 11")
+            case .pyra(let m): a = Pyra3DArrow.make(m, viewer: targetOrientation.inverse.act(SIMD3(0, 0, 1)))
             }
             cubeRoot.addChild(a)
             arrow = a

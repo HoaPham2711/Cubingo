@@ -11,7 +11,7 @@ final class FlowModelTests: XCTestCase {
         flow.choose(.cube3)
         XCTAssertEqual(flow.path, [.scan])
         XCTAssertEqual(flow.puzzle, .cube3)
-        XCTAssertEqual(FlowPuzzle.allCases.filter(\.isAvailable), [.cube3])
+        XCTAssertEqual(FlowPuzzle.allCases.filter(\.isAvailable), [.cube3, .pyramid])
     }
 
     func testStartOverXoaHet() {

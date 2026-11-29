@@ -38,6 +38,16 @@ struct Puzzle3DGeometry {
     private let axisAngleOf: (PuzzleMove) -> (axis: SIMD3<Float>, radians: Float)
     private let quarterOf: (PuzzleMove) -> [PuzzleMove]
 
+    init(kind: PuzzleKind, pieces: [Puzzle3DPiece], membersOf: @escaping (PuzzleMove) -> [Int],
+         axisAngleOf: @escaping (PuzzleMove) -> (axis: SIMD3<Float>, radians: Float),
+         quarterOf: @escaping (PuzzleMove) -> [PuzzleMove]) {
+        self.kind = kind
+        self.pieces = pieces
+        self.membersOf = membersOf
+        self.axisAngleOf = axisAngleOf
+        self.quarterOf = quarterOf
+    }
+
     /// Id các miếng quay theo bước.
     func members(_ m: PuzzleMove) -> [Int] { membersOf(m) }
     /// Trục + góc của cả bước (quy tắc bàn tay phải).
@@ -48,7 +58,7 @@ struct Puzzle3DGeometry {
     static func of(_ kind: PuzzleKind) -> Puzzle3DGeometry {
         switch kind {
         case .cube3: return cube3
-        case .pyraminx: preconditionFailure("TODO-PYRA Task 11")
+        case .pyraminx: return Pyra3DGeometry.geometry
         }
     }
 

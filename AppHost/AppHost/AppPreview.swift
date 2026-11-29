@@ -13,6 +13,8 @@ enum AppPreview: String, UIPreviewRoute {
     case scan, scanTurn, review, mode, guide, guideStageDone, guideCheck, done
     // Kiểu carbon (ô đen viền màu) của 3×3.
     case scanCarbon, guideCarbon
+    // Pyraminx.
+    case scanPyra, scanPyraTurn, reviewPyra
 
     var isOnboarding: Bool {
         switch self {
@@ -87,6 +89,13 @@ enum AppPreviewSeed {
             ScanPreviewSeed.preset = AppPreview.current == .scanTurn ? .turning : .midScan
             ScanPreviewSeed.carbon = AppPreview.current == .scanCarbon
             flow.choose(.cube3)
+        case .scanPyra, .scanPyraTurn:
+            ScanPreviewSeed.preset = AppPreview.current == .scanPyraTurn ? .turning : .midScan
+            ScanPreviewSeed.carbon = true
+            flow.choose(.pyramid)
+        case .reviewPyra:
+            flow.choose(.pyramid)
+            flow.didScan(ScanPreviewSeed.pyraScanResultWithMistake)
         case .guideCarbon:
             flow.choose(.cube3)
             flow.didScan(ScanPreviewSeed.carbonScanResult)
