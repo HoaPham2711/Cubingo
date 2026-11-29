@@ -20,7 +20,7 @@ struct ScanCameraPanel<Buttons: View>: View {
                 } else {
                     Color(hex: 0x2B1D14)
                 }
-                ScanFrameOverlay(layout: camera.layout)
+                ScanFrameOverlay(layout: camera.layout, detected: camera.detected)
                     .frame(width: frame.width, height: frame.height)
                     .offset(x: frame.minX, y: frame.minY)
                 if let arrow {
@@ -89,6 +89,8 @@ struct ScanShutterButton: View {
 /// Pyraminx: tam giác 9 ô.
 struct ScanFrameOverlay: View {
     var layout: ScanCellLayout = .square(3)
+    /// Tam giác app đang bắt được trên khối thật (viền xanh lá) — người dùng thấy app đã "nhìn ra" khối.
+    var detected: [CGPoint]? = nil
 
     var body: some View {
         if layout == .square(3) { squareGrid } else { polygons }
@@ -111,6 +113,13 @@ struct ScanFrameOverlay: View {
                     p.closeSubpath()
                 }
                 .stroke(DSColor.accent, style: StrokeStyle(lineWidth: 3, lineJoin: .round))
+                if let detected {
+                    Path { p in
+                        p.addLines(detected.map { CGPoint(x: $0.x * w, y: $0.y * h) })
+                        p.closeSubpath()
+                    }
+                    .stroke(DSColor.statusGood, style: StrokeStyle(lineWidth: 3, lineJoin: .round))
+                }
             }
         }
         .accessibilityHidden(true)

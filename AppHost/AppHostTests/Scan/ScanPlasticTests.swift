@@ -51,7 +51,7 @@ final class ScanPlasticTests: XCTestCase {
         XCTAssertEqual(ScanStyle.carbon.color(s), s.plastic)
     }
 
-    /// Ảnh tổng hợp: Pyraminx carbon (viền màu mỏng 12 %, lõi xám vân) trong khung tam giác trên nền gỗ nâu.
+    /// Ảnh tổng hợp: Pyraminx carbon (viền màu ≈ 10 % cạnh ô như khối thật, lõi xám vân) trong khung tam giác trên nền gỗ nâu.
     static func carbonImage(colors: [(Int, Int, Int)], layout: ScanCellLayout, size: Int = 360,
                             transform: (CGPoint) -> CGPoint = { $0 }) throws -> CVPixelBuffer {
         var pb: CVPixelBuffer?
@@ -66,7 +66,7 @@ final class ScanPlasticTests: XCTestCase {
                 let q = CGPoint(x: Double(x) + 0.5, y: Double(y) + 0.5)
                 var px = (150, 82, 44)
                 if let k = polys.firstIndex(where: { ScanCellLayout.contains($0, q) }) {
-                    px = ScanCellLayout.contains(ScanCellLayout.scaled(polys[k], 0.76), q)
+                    px = ScanCellLayout.contains(ScanCellLayout.scaled(polys[k], 0.8), q)
                         ? ((x + y) % 7 < 3 ? (95, 96, 104) : (52, 53, 58)) : colors[k]
                 }
                 let p = base + y * row + x * 4

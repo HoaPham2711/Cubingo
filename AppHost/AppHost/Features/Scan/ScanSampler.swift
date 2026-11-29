@@ -125,15 +125,35 @@ enum ScanSampler {
     static let rimOuter: CGFloat = 0.95
     static let rimInner: CGFloat = 0.70
 
-    /// Hai mẫu (giữa + viền) mỗi ô của `layout`.
+    /// Hai mẫu (giữa + viền) mỗi ô của `layout`, theo khung cố định.
     static func sample(_ buffer: CVPixelBuffer, layout: ScanCellLayout) -> [ScanCellSample] {
+        let size = CGSize(width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer))
+        return sample(buffer, polygons: layout.polygons(in: size))
+    }
+
+    /// Khung tam giác (Pyraminx): TÌM tam giác thật của mặt trong ảnh rồi chia ô theo nó; không thấy ⇒ khung cố định.
+    /// `previous` = tam giác khung trước (làm mượt). Trả các ô + tam giác tìm được (đỉnh lẻ, đáy trái, đáy phải; pixel).
+    static func sampleDetecting(_ buffer: CVPixelBuffer, layout: ScanCellLayout, previous: [CGPoint]?)
+        -> ([ScanCellSample], [CGPoint]?) {
+        let size = CGSize(width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer))
+        guard layout.cells.count == 9, layout != .square(3) else { return (sample(buffer, layout: layout), nil) }
+        let f = frameRect(in: size)
+        let frameTri = layout.triangleOutline.map { CGPoint(x: f.minX + $0.x * f.width, y: f.minY + $0.y * f.height) }
+        guard let tri = ScanTriangle.detect(buffer, expected: frameTri, previous: previous) else {
+            return (sample(buffer, layout: layout), nil)
+        }
+        let polys = layout.polygons(in: size).map { $0.map { ScanTriangle.affine($0, from: frameTri, to: tri) } }
+        return (sample(buffer, polygons: polys), tri)
+    }
+
+    static func sample(_ buffer: CVPixelBuffer, polygons: [[CGPoint]]) -> [ScanCellSample] {
         CVPixelBufferLockBaseAddress(buffer, .readOnly)
         defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
         let w = CVPixelBufferGetWidth(buffer), h = CVPixelBufferGetHeight(buffer)
         let row = CVPixelBufferGetBytesPerRow(buffer)
         guard let raw = CVPixelBufferGetBaseAddress(buffer) else { return [] }
         let base = raw.assumingMemoryBound(to: UInt8.self)
-        return layout.polygons(in: CGSize(width: w, height: h)).map { poly in
+        return polygons.map { poly in
             let inner = ScanCellLayout.scaled(poly, sampleFraction)
             let outer = ScanCellLayout.scaled(poly, rimOuter), hole = ScanCellLayout.scaled(poly, rimInner)
             let xs = outer.map(\.x), ys = outer.map(\.y)

@@ -9,6 +9,8 @@ final class ScanCamera: ObservableObject {
     @Published private(set) var samples: [CubeRGB] = []
     /// Hai mẫu (giữa + viền) mỗi ô — màn quét gộp cả lần quét để quyết kiểu carbon.
     @Published private(set) var cells: [ScanCellSample] = []
+    /// Tam giác mặt Pyraminx tìm được trong khung hình (toạ độ 0…1 của khung quét; `nil` ⇒ chưa thấy).
+    @Published private(set) var detected: [CGPoint]?
     /// Khung ô đang lấy mẫu (đổi theo bước: Pyraminx mặt đáy hiện tam giác đỉnh chĩa xuống).
     @Published private(set) var layout: ScanCellLayout
 
@@ -158,8 +160,11 @@ final class ScanCamera: ObservableObject {
         let output = AVCaptureVideoDataOutput()
         output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
         output.alwaysDiscardsLateVideoFrames = true
-        let sink = ScanCameraSink(layout: layout) { [weak self] s in
-            Task { @MainActor in self?.publish(s) }
+        let sink = ScanCameraSink(layout: layout) { [weak self] s, tri in
+            Task { @MainActor in
+                self?.detected = tri
+                self?.publish(s)
+            }
         }
         self.sink = sink
         output.setSampleBufferDelegate(sink, queue: queue)
@@ -184,12 +189,14 @@ final class ScanCamera: ObservableObject {
 
 /// Delegate trên queue camera: lấy mẫu, bỏ bớt khung để ≤ 15 lần/giây.
 final class ScanCameraSink: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
-    private let onSamples: ([ScanCellSample]) -> Void
+    private let onSamples: ([ScanCellSample], [CGPoint]?) -> Void
+    /// Tam giác khung trước (pixel) — làm mượt, chỉ dùng trên queue camera.
+    private var lastTriangle: [CGPoint]?
     /// Chỉ đọc/ghi trên queue camera.
     var layout: ScanCellLayout
     private var last: CFTimeInterval = 0
 
-    init(layout: ScanCellLayout, onSamples: @escaping ([ScanCellSample]) -> Void) {
+    init(layout: ScanCellLayout, onSamples: @escaping ([ScanCellSample], [CGPoint]?) -> Void) {
         self.layout = layout
         self.onSamples = onSamples
     }
@@ -199,6 +206,9 @@ final class ScanCameraSink: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
         let now = CACurrentMediaTime()
         guard now - last >= 1.0 / 15, let pb = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         last = now
-        onSamples(ScanSampler.sample(pb, layout: layout))
+        let (cells, tri) = ScanSampler.sampleDetecting(pb, layout: layout, previous: lastTriangle)
+        lastTriangle = tri
+        let f = ScanSampler.frameRect(in: CGSize(width: CVPixelBufferGetWidth(pb), height: CVPixelBufferGetHeight(pb)))
+        onSamples(cells, tri?.map { CGPoint(x: ($0.x - f.minX) / f.width, y: ($0.y - f.minY) / f.height) })
     }
 }
