@@ -6,6 +6,7 @@ enum GuideText {
     static func sentence(_ m: PuzzleMove) -> String {
         switch m {
         case .cube(let c): return sentence(c)
+        case .pyra: preconditionFailure("TODO-PYRA Task 13")
         }
     }
 
@@ -76,6 +77,7 @@ enum GuideText {
     static func topColor(base: CubeColor, state: PuzzleState) -> CubeColor {
         switch state {
         case .cube(let f): return SolverPieces.opposite(of: base, in: f)
+        case .pyra: return base
         }
     }
 

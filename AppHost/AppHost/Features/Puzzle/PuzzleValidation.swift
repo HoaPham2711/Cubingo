@@ -5,6 +5,7 @@ enum PuzzleValidation {
     static func firstIssue(_ s: PuzzleState, confidence: [Double]?) -> CubeIssue? {
         switch s {
         case .cube(let f): return CubeValidation.firstIssue(f, confidence: confidence)
+        case .pyra: preconditionFailure("TODO-PYRA Task 8")
         }
     }
 
@@ -12,6 +13,7 @@ enum PuzzleValidation {
     static func repairScanOrientation(_ s: PuzzleState) -> PuzzleState? {
         switch s {
         case .cube(let f): return CubeValidation.repairScanOrientation(f).map(PuzzleState.cube)
+        case .pyra: preconditionFailure("TODO-PYRA Task 8")
         }
     }
 }

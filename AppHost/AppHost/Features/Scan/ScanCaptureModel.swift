@@ -169,6 +169,7 @@ enum ScanFaceRules {
     static func isSameFace(_ a: [CubeRGB], _ b: [CubeRGB], kind: PuzzleKind) -> Bool {
         switch kind {
         case .cube3: return CubeColorMath.deltaE(a[4], b[4]) < ScanCaptureModel.sameCenterDeltaE
+        case .pyraminx: preconditionFailure("TODO-PYRA Task 10")
         }
     }
 }

@@ -48,6 +48,7 @@ struct Puzzle3DGeometry {
     static func of(_ kind: PuzzleKind) -> Puzzle3DGeometry {
         switch kind {
         case .cube3: return cube3
+        case .pyraminx: preconditionFailure("TODO-PYRA Task 11")
         }
     }
 

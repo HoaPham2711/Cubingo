@@ -420,6 +420,7 @@ final class Cube3DController {
         }
         switch kind {
         case .cube3: makeGlowFrames(n: 3)
+        case .pyraminx: preconditionFailure("TODO-PYRA Task 11")
         }
         glowFace = nil
         let light = DirectionalLight()
@@ -504,6 +505,7 @@ final class Cube3DController {
             let a: Entity
             switch highlight {
             case .cube(let m): a = Cube3DArrow.make(m, half: 1.5)
+            case .pyra: preconditionFailure("TODO-PYRA Task 11")
             }
             cubeRoot.addChild(a)
             arrow = a

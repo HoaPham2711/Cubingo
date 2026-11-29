@@ -44,6 +44,7 @@ final class GuideSession: ObservableObject {
         case .cube(let f):
             let h = SolverHold.hold(of: f)
             return .cube(top: h.top, front: h.front)
+        case .pyra: preconditionFailure("TODO-PYRA Task 13")
         }
     }
     var elapsed: TimeInterval { clock().timeIntervalSince(startedAt) }

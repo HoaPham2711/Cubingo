@@ -25,6 +25,7 @@ enum ScanProtocol {
     static func steps(for kind: PuzzleKind) -> [ScanStep] {
         switch kind {
         case .cube3: return cube3
+        case .pyraminx: preconditionFailure("TODO-PYRA Task 10")
         }
     }
 

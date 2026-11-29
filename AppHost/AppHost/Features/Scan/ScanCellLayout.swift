@@ -8,6 +8,7 @@ struct ScanCellLayout: Equatable {
     static func of(_ kind: PuzzleKind) -> ScanCellLayout {
         switch kind {
         case .cube3: return square(3)
+        case .pyraminx: preconditionFailure("TODO-PYRA Task 10")
         }
     }
 

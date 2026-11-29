@@ -10,6 +10,7 @@ struct Cube3DIsoView: View {
     var body: some View {
         switch state {
         case .cube(let cube): cubeBody(cube)
+        case .pyra: EmptyView() // TODO-PYRA Task 11
         }
     }
 

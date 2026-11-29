@@ -3,22 +3,26 @@ import Foundation
 /// Trạng thái theo ô của mọi loại khối (kiểu tổng bọc kiểu riêng; 3×3 giữ nguyên `CubeFacelets`).
 enum PuzzleState: Hashable {
     case cube(CubeFacelets)
+    case pyra(PyraFacelets)
 
     var kind: PuzzleKind {
         switch self {
         case .cube: return .cube3
+        case .pyra: return .pyraminx
         }
     }
 
     var stickers: [CubeColor] {
         switch self {
         case .cube(let f): return f.stickers
+        case .pyra(let p): return p.stickers
         }
     }
 
     var isSolved: Bool {
         switch self {
         case .cube(let f): return f.isSolved
+        case .pyra(let p): return p.isSolved
         }
     }
 
@@ -26,6 +30,7 @@ enum PuzzleState: Hashable {
     func with(stickers s: [CubeColor]) -> PuzzleState {
         switch self {
         case .cube(let f): return .cube(CubeFacelets(n: f.n, stickers: s))
+        case .pyra: return .pyra(PyraFacelets(stickers: s))
         }
     }
 
@@ -36,15 +41,21 @@ enum PuzzleState: Hashable {
     func applying(_ m: PuzzleMove) -> PuzzleState {
         switch (self, m) {
         case let (.cube(f), .cube(c)): return .cube(f.applying(c))
+        case let (.pyra(p), .pyra(m)): return .pyra(p.applying(m))
+        default: preconditionFailure("bước khác loại khối")
         }
     }
 
     func applying(_ ms: [PuzzleMove]) -> PuzzleState { ms.reduce(self) { $0.applying($1) } }
 
     var cube: CubeFacelets? {
-        switch self {
-        case .cube(let f): return f
-        }
+        if case .cube(let f) = self { return f }
+        return nil
+    }
+
+    var pyra: PyraFacelets? {
+        if case .pyra(let p) = self { return p }
+        return nil
     }
 }
 
