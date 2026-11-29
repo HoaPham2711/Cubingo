@@ -5,6 +5,7 @@ import SwiftUI
 struct Cube3DIsoView: View {
     let state: PuzzleState
     let palette: CubePalette
+    var style: ScanStyle = .solid
 
     var body: some View {
         switch state {
@@ -38,19 +39,25 @@ struct Cube3DIsoView: View {
             body.addLine(to: p(n, 0, n)); body.addLine(to: p(0, 0, n)); body.addLine(to: p(0, n, n))
             body.closeSubpath()
             ctx.fill(body, with: .color(Color(hex: 0x1A1412)))
-            func fill(_ face: CubeFace, _ i: Int, _ path: Path) {
+            let carbon = style == .carbon
+            func fill(_ face: CubeFace, _ i: Int, _ path: Path, core: Path) {
                 let rgb = palette.rgb(state.color(face, i))
                 ctx.fill(path, with: .color(Color(.sRGB, red: rgb.r, green: rgb.g, blue: rgb.b, opacity: 1)))
+                // Carbon: lõi đen, màu ô chỉ còn ở viền.
+                if carbon { ctx.fill(core, with: .color(Color(hex: 0x111111))) }
+            }
+            func cell(_ face: CubeFace, _ i: Int, _ a: CGPoint, _ b: CGPoint, _ c: CGPoint, _ d: CGPoint) {
+                fill(face, i, quad(a, b, c, d, inset: 0.16), core: quad(a, b, c, d, inset: 0.4))
             }
             let k = state.n
             for r in 0..<k {
                 for c in 0..<k {
                     let (rd, cd) = (Double(r), Double(c))
-                    fill(.u, r * k + c, quad(p(cd, n, rd), p(cd + 1, n, rd), p(cd + 1, n, rd + 1), p(cd, n, rd + 1), inset: 0.16))
-                    fill(.f, r * k + c, quad(p(cd, n - rd, n), p(cd + 1, n - rd, n), p(cd + 1, n - rd - 1, n),
-                                            p(cd, n - rd - 1, n), inset: 0.16))
-                    fill(.r, r * k + c, quad(p(n, n - rd, n - cd), p(n, n - rd, n - cd - 1), p(n, n - rd - 1, n - cd - 1),
-                                            p(n, n - rd - 1, n - cd), inset: 0.16))
+                    cell(.u, r * k + c, p(cd, n, rd), p(cd + 1, n, rd), p(cd + 1, n, rd + 1), p(cd, n, rd + 1))
+                    cell(.f, r * k + c, p(cd, n - rd, n), p(cd + 1, n - rd, n), p(cd + 1, n - rd - 1, n),
+                         p(cd, n - rd - 1, n))
+                    cell(.r, r * k + c, p(n, n - rd, n - cd), p(n, n - rd, n - cd - 1), p(n, n - rd - 1, n - cd - 1),
+                         p(n, n - rd - 1, n - cd))
                 }
             }
         }

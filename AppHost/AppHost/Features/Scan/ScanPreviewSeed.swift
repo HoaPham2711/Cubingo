@@ -36,6 +36,22 @@ enum ScanPreviewSeed {
     /// Đặt bởi `AppPreview` (route `scan` / `scanTurn`).
     static var preset: Preset?
 
+    /// Route `scanCarbon`: nguồn giả phát ô kiểu carbon (lõi xám vân carbon, màu ở viền).
+    static var carbon = false
+    static let carbonCore = CubeRGB(r: 0.33, g: 0.33, b: 0.36)
+
+    /// Hai mẫu một ô của nguồn giả.
+    static func cell(_ c: CubeRGB) -> ScanCellSample {
+        ScanCellSample(center: carbon ? carbonCore : c, rim: c)
+    }
+
+    /// Kết quả quét của trạng thái mẫu, kiểu carbon (route `guideCarbon`).
+    static var carbonScanResult: ScanResult {
+        var r = scanResult
+        r.style = .carbon
+        return r
+    }
+
     /// Ảnh camera khi quét kiểm tra mặt `face` trong màn giải (cùng phép chiếu với `GuideCheckFlow`).
     static func checkImage(_ face: PuzzleFace) -> [CubeRGB] {
         let s = samples54
@@ -48,11 +64,11 @@ enum ScanPreviewSeed {
         guard let preset, m.capturedCount == 0 else { return }
         let k = preset == .midScan ? 2 : 3
         for st in ScanProtocol.cube3.prefix(k) {
-            for _ in 0..<3 { m.observe(image(st)) }
+            for _ in 0..<3 { m.observe(cells: image(st).map(cell)) }
             m.capture()
         }
         camera.freezeSeed(image(ScanProtocol.cube3[2]))
-        m.observe(image(ScanProtocol.cube3[2]))
+        m.observe(cells: image(ScanProtocol.cube3[2]).map(cell))
     }
 
     /// Kết quả quét đầy đủ của trạng thái mẫu (route `review`).

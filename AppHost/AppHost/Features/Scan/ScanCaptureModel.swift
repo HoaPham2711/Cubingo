@@ -47,6 +47,8 @@ final class ScanCaptureModel: ObservableObject {
     private var cells: Int { kind.cellsPerFace }
 
     var step: ScanStep { steps[min(stepIndex, steps.count - 1)] }
+    /// Kiểu màu nhận ra tới giờ (các mặt đã chụp + khung đang thấy) — khối 3D sống vẽ theo.
+    var style: ScanStyle { ScanStyle.detect(imageCells.flatMap { $0 } + liveCells) }
     var capturedCount: Int { images.count }
     var canUndo: Bool { !images.isEmpty }
 

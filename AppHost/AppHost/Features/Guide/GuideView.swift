@@ -9,6 +9,8 @@ struct GuideView: View {
     let onFinish: () -> Void
     /// Quét kiểm tra sau chặng (Teach me). `nil` ⇒ ẩn nút "Check my cube".
     var check: GuideCheckHooks?
+    /// Kiểu màu của khối thật (carbon ⇒ ô đen viền màu).
+    var style: ScanStyle = .solid
 
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var showNotation = false
@@ -127,7 +129,7 @@ struct GuideView: View {
 
     private var cube: some View {
         Cube3DView(state: session.state, palette: palette, animation: session.animation, speed: prefs.speed,
-                   highlight: session.currentStep?.move, stopToken: stopToken,
+                   highlight: session.currentStep?.move, stopToken: stopToken, style: style,
                    onAnimationEnd: { if autoplay { autoplayTick += 1 } })
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

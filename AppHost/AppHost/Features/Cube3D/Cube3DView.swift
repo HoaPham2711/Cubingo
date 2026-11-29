@@ -25,12 +25,15 @@ struct Cube3DView: View {
     let accessibilityText: String?
     /// Đổi ⇒ hoạt ảnh đang chạy dừng NGAY ở `state` (Pause của tự chạy).
     let stopToken: Int
+    /// Kiểu màu của khối thật: carbon ⇒ ô đen viền màu.
+    let style: ScanStyle
     let onAnimationEnd: () -> Void
 
     init(state: PuzzleState, palette: CubePalette, animation: PuzzleAnimation?, speed: PrefsSpeed,
          highlight: PuzzleMove?, pose: Cube3DPose? = nil, paint: Cube3DPaint? = nil, glow: PuzzleFace? = nil,
          effect: Cube3DEffect? = nil, marked: Set<Int> = [], accessibilityText: String? = nil, stopToken: Int = 0,
-         onAnimationEnd: @escaping () -> Void = {}) {
+         style: ScanStyle = .solid, onAnimationEnd: @escaping () -> Void = {}) {
+        self.style = style
         self.state = state
         self.palette = palette
         self.animation = animation
@@ -73,7 +76,8 @@ struct Cube3DView: View {
 
     private func sync(animated: Bool) {
         controller.update(state: state, palette: palette, animation: animation, speed: speed,
-                          highlight: highlight, paint: paint, glow: glow, marked: marked, onEnd: onAnimationEnd)
+                          highlight: highlight, paint: paint, glow: glow, marked: marked, style: style,
+                          onEnd: onAnimationEnd)
         controller.finish(token: stopToken, state: state, palette: palette, highlight: highlight)
         controller.setPose(pose, animated: animated)
         controller.play(effect)
@@ -128,6 +132,16 @@ final class Cube3DController {
         simd_quatf(angle: Self.pitch, axis: SIMD3(1, 0, 0)) * simd_quatf(angle: viewYaw, axis: SIMD3(0, 1, 0))
     }
     private var pieceEntities: [Int: Entity] = [:]
+    /// Lõi đen của mỗi sticker (chỉ bật ở kiểu carbon).
+    private var coreEntities: [ModelEntity] = []
+    private var style: ScanStyle = .solid
+    /// Số lõi đen đang bật (test).
+    var carbonCoreCount: Int { coreEntities.filter(\.isEnabled).count }
+
+    private func setStyle(_ s: ScanStyle) {
+        style = s
+        for e in coreEntities { e.isEnabled = s == .carbon }
+    }
     /// Theo id miếng, theo facelet gốc của sticker.
     private var stickerEntities: [Int: [Int: ModelEntity]] = [:]
     private var geometry: Puzzle3DGeometry?
@@ -169,8 +183,9 @@ final class Cube3DController {
 
     func update(state: PuzzleState, palette: CubePalette, animation: PuzzleAnimation?, speed: PrefsSpeed,
                 highlight: PuzzleMove?, paint: Cube3DPaint? = nil, glow: PuzzleFace? = nil, marked: Set<Int> = [],
-                onEnd: @escaping () -> Void) {
+                style: ScanStyle = .solid, onEnd: @escaping () -> Void) {
         if pieceEntities.isEmpty || geometry?.kind != state.kind { build(state.kind) }
+        setStyle(style)
         self.paint = paint
         self.marked = marked
         setGlow(glow)
@@ -378,8 +393,10 @@ final class Cube3DController {
         cubeRoot.children.removeAll()
         pieceEntities = [:]
         stickerEntities = [:]
+        coreEntities = []
         entityRGB = [:]
         let g = Puzzle3DGeometry.of(kind)
+        let coreMaterial = SimpleMaterial(color: UIColor(white: 0.06, alpha: 1), roughness: 0.45, isMetallic: false)
         let body = SimpleMaterial(color: UIColor(white: 0.08, alpha: 1), roughness: 0.7, isMetallic: false)
         for p in g.pieces {
             let e = ModelEntity(mesh: Self.mesh(p.body), materials: [body])
@@ -389,6 +406,12 @@ final class Cube3DController {
                 Self.place(s, st)
                 e.addChild(s)
                 stickers[st.facelet] = s
+                let core = ModelEntity(mesh: Self.mesh(Self.core(st.shape)), materials: [coreMaterial])
+                Self.place(core, st)
+                core.position += st.normal * Self.coreLift
+                core.isEnabled = style == .carbon
+                e.addChild(core)
+                coreEntities.append(core)
             }
             e.position = p.home
             cubeRoot.addChild(e)
@@ -419,6 +442,20 @@ final class Cube3DController {
         case let .roundedSquare(side, corner, _):
             return .generateBox(width: side, height: side, depth: 0.02, cornerRadius: corner)
         case let .triangle(points): return Puzzle3DMesh.prism(points, depth: 0.02)
+        }
+    }
+
+    /// Lõi đen carbon: thu 0,72 quanh tâm sticker, nổi trên mặt sticker.
+    static let coreScale: Float = 0.72
+    static let coreLift: Float = 0.004
+
+    private static func core(_ shape: Puzzle3DShape) -> Puzzle3DShape {
+        switch shape {
+        case let .roundedSquare(side, corner, offset):
+            return .roundedSquare(side: side * coreScale, corner: corner * coreScale, offset: offset)
+        case let .triangle(points):
+            let c = points.reduce(SIMD3<Float>(0, 0, 0), +) / Float(points.count)
+            return .triangle(points.map { c + ($0 - c) * coreScale })
         }
     }
 

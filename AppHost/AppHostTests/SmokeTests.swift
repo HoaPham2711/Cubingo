@@ -31,7 +31,8 @@ final class SmokeTests: XCTestCase {
     func testRoutePreviewCuaApp() {
         // Sáu route của khung luôn có; route riêng của tính năng (nếu có) đứng sau.
         let shellRoutes = ["home", "onboarding", "settings", "paywall", "whatsNew", "feedback"]
-        let featureRoutes = ["scan", "scanTurn", "review", "mode", "guide", "guideStageDone", "guideCheck", "done"]
+        let featureRoutes = ["scan", "scanTurn", "review", "mode", "guide", "guideStageDone", "guideCheck", "done",
+                             "scanCarbon", "guideCarbon"]
         XCTAssertEqual(AppPreview.allCases.map(\.rawValue), shellRoutes + featureRoutes)
         XCTAssertEqual(AppPreview.allCases.filter(\.isOnboarding), [.onboarding])
         XCTAssertEqual(AppPreview.routesNeedingStore, [])

@@ -87,7 +87,7 @@ struct GuideCheckPanel: View {
                        paint: GuideCheckFlow.paint(state: session.state, palette: palette, face: spec.face,
                                                    live: mismatch?.image ?? (onRequestedSide ? live : [])),
                        glow: spec.face, effect: effect, marked: mismatch?.marked ?? [],
-                       accessibilityText: ScanText.turn(turn))
+                       accessibilityText: ScanText.turn(turn), style: style)
                 .aspectRatio(1, contentMode: .fit)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             ScanShutterButton(ready: live.count == session.state.kind.cellsPerFace && mismatch == nil, action: press)

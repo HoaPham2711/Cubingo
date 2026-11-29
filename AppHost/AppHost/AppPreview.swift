@@ -11,6 +11,8 @@ enum AppPreview: String, UIPreviewRoute {
     case home, onboarding, settings, paywall, whatsNew, feedback
     // Route của tính năng (sau sáu route khung).
     case scan, scanTurn, review, mode, guide, guideStageDone, guideCheck, done
+    // Kiểu carbon (ô đen viền màu) của 3×3.
+    case scanCarbon, guideCarbon
 
     var isOnboarding: Bool {
         switch self {
@@ -81,9 +83,15 @@ enum AppPreviewSeed {
     static func prepareFlow(_ flow: FlowModel) {
         guard flow.path.isEmpty else { return }
         switch AppPreview.current {
-        case .scan, .scanTurn:
-            ScanPreviewSeed.preset = AppPreview.current == .scan ? .midScan : .turning
+        case .scan, .scanTurn, .scanCarbon:
+            ScanPreviewSeed.preset = AppPreview.current == .scanTurn ? .turning : .midScan
+            ScanPreviewSeed.carbon = AppPreview.current == .scanCarbon
             flow.choose(.cube3)
+        case .guideCarbon:
+            flow.choose(.cube3)
+            flow.didScan(ScanPreviewSeed.carbonScanResult)
+            _ = flow.consumeAutoStart()
+            flow.begin(GuidePreviewSeed.midMiddleLayer())
         case .review:
             flow.choose(.cube3)
             flow.didScan(ScanPreviewSeed.scanResultWithMistake)

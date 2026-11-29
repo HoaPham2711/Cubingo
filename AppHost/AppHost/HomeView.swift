@@ -58,7 +58,8 @@ struct HomeView: View {
                                                 onMatched: { flow.checkMatched() },
                                                 onSkipped: { flow.checkSkipped() },
                                                 onRescan: { flow.startRescan() })
-                              : nil)
+                              : nil,
+                          style: flow.style)
             }
         case .done:
             GuideDoneView(flow: flow, deps: deps)

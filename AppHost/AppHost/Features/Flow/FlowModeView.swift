@@ -16,7 +16,7 @@ struct FlowModeView: View {
                     .foregroundColor(DSColor.textPrimary)
                 // Hình tĩnh (Canvas), không RealityView: màn chỉ bước đẩy lên trên phải là RealityView duy nhất.
                 if let cube = flow.state, let palette = flow.palette {
-                    Cube3DIsoView(state: cube, palette: palette)
+                    Cube3DIsoView(state: cube, palette: palette, style: flow.style)
                         .frame(maxWidth: .infinity)
                         .frame(height: 260)
                 }

@@ -119,7 +119,8 @@ struct ScanView: View {
             Cube3DView(state: model.kind.solved, palette: .manualDefault, animation: nil, speed: deps.prefs.speed,
                        highlight: nil, pose: pose, paint: model.paint, glow: peek ?? model.glowFace, effect: effect,
                        accessibilityText: ScanText.accessibility(step: model.step, captured: model.capturedCount,
-                                                                 awaitingTurn: model.awaitingTurn))
+                                                                 awaitingTurn: model.awaitingTurn),
+                       style: model.style)
                 .aspectRatio(1, contentMode: .fit)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             ZStack {
