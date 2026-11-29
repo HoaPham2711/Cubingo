@@ -154,9 +154,8 @@ thái (test vét cạn được: không gian Pyraminx không tính đỉnh chỉ
 - Màn chọn khối: thẻ Pyramid bật (bỏ nhãn SOON); biểu tượng tam giác chia 9 ô màu thay cho `triangle.fill`.
 - Màn chọn cách giải, chỉ bước, xong: dùng chung, ước lượng số bước theo loại; chữ nhắc loại khối ("Pyramid") qua
   `PuzzleKind`.
-- Event hiện có thêm tham số loại khối (`puzzle: cube3|pyraminx`) và kiểu màu (`style: solid|carbon`) ở event quét xong;
-  tuân quy ước catalog/taxonomy của app (test cross-catalog). Chưa có project Firebase/dashboard (ROADMAP) ⇒ thêm tham
-  số không phải cổng user.
+- Đo lường: app chưa có event riêng nào ngoài tên màn (`trackScreen`) ⇒ đợt này không thêm event; tên màn giữ nguyên
+  (kiểm khi viết plan, 2026-11-29).
 - Route preview mới: picker có Pyramid bật, quét Pyraminx (bước 1 và 4), kiểm màu Pyraminx có lỗi, chỉ bước Pyraminx
   (Just solve + Teach me chặng 2), cùng các route kiểu carbon cho 3×3 và Pyraminx. Ảnh iPhone dọc + iPad ngang mọi màn đổi.
 
