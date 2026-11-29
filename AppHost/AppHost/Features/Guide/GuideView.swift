@@ -83,7 +83,7 @@ struct GuideView: View {
                     .accessibilityLabel(Text("Move notation"))
             }
         }
-        .sheet(isPresented: $showNotation) { GuideNotationSheet() }
+        .sheet(isPresented: $showNotation) { GuideNotationSheet(kind: session.state.kind) }
         .onAppear(perform: openCheckForPreview)
         .onChange(of: session.phase, initial: true) { _, phase in
             if phase != .step { clock.stop() }
