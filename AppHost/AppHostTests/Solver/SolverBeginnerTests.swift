@@ -71,7 +71,7 @@ final class SolverBeginnerTests: XCTestCase {
         for i in 0..<500 {
             let start = CubeRandom.state(using: &rng).facelets(centers: cubeStandardCenters)
             let stages = SolverBeginner.solve(start, base: start.center(.u))
-            XCTAssertEqual(stages.map(\.kind), SolverStageKind.allCases)
+            XCTAssertEqual(stages.map(\.kind), SolverStageKind.cube3Stages)
             XCTAssertTrue(start.applying(stages.flatMap { $0.steps.map(\.move) } as [PuzzleMove]).isSolved, "trạng thái \(i)")
             for k in 1..<7 { XCTAssertEqual(stages[k].start, stages[k - 1].end) }
             XCTAssertLessThanOrEqual(stages.reduce(0) { $0 + $1.steps.count }, 300, "trạng thái \(i)")

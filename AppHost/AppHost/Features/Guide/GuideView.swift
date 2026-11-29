@@ -154,7 +154,7 @@ struct GuideView: View {
             if let step = session.currentStep {
                 GuideStepCard(move: step.move, showNotation: prefs.showNotation,
                               reason: session.mode == .teach ? reasonText : nil,
-                              algorithm: session.mode == .teach ? step.algorithm : nil)
+                              algorithm: session.mode == .teach ? algorithmName(step) : nil)
             }
             controls(nextEnabled: true)
         }
@@ -235,6 +235,7 @@ struct GuideView: View {
     /// Chip hiện ở bước đầu mỗi chặng (và luôn ở bước đầu Just solve it) và ở mọi bước xoay cả khối.
     private var holdChip: PuzzleHold? {
         if case let .hold(t, f)? = session.currentStep?.reason { return .cube(top: t, front: f) }
+        if case let .pyraHold(b, f)? = session.currentStep?.reason { return .pyra(bottom: b, front: f) }
         return session.stepIndex == 0 ? session.hold : nil
     }
 
@@ -250,9 +251,16 @@ struct GuideView: View {
         return nil
     }
 
+    private func algorithmName(_ s: SolverStep) -> String? {
+        if let a = s.algorithm { return GuideText.algorithmName(a) }
+        return s.pyraAlgorithm.map(GuideText.algorithmName)
+    }
+
     private static func isHold(_ r: SolverReason) -> Bool {
-        if case .hold = r { return true }
-        return false
+        switch r {
+        case .hold, .pyraHold: return true
+        default: return false
+        }
     }
 }
 

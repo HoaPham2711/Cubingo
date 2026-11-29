@@ -5,7 +5,8 @@ struct GuideStepCard: View {
     let move: PuzzleMove
     let showNotation: Bool
     let reason: String?
-    let algorithm: SolverAlgorithm?
+    /// Tên công thức có tên (Teach me).
+    let algorithm: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -22,7 +23,7 @@ struct GuideStepCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let algorithm {
-                Text(GuideText.algorithmName(algorithm))
+                Text(algorithm)
                     .scaledFont(size: 13, weight: .heavy, design: .rounded)
                     .foregroundColor(.white)
                     .padding(.horizontal, 10)

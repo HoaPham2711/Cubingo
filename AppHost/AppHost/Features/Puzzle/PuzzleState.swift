@@ -62,6 +62,7 @@ enum PuzzleState: Hashable {
 /// Cách cầm khối hiện ở chip "Hold: …".
 enum PuzzleHold: Equatable {
     case cube(top: CubeColor, front: CubeColor)
+    case pyra(bottom: CubeColor, front: CubeColor)
 }
 
 /// Yêu cầu phát hoạt ảnh một bước. `token` đổi ⇒ chạy (lại) — Replay phát cùng bước với token mới.

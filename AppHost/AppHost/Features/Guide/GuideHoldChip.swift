@@ -8,6 +8,7 @@ struct GuideHoldChip: View {
     private var colors: (CubeColor, CubeColor) {
         switch hold {
         case let .cube(top, front): return (top, front)
+        case let .pyra(bottom, front): return (bottom, front)
         }
     }
 

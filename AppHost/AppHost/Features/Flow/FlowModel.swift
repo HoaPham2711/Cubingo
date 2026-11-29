@@ -143,7 +143,7 @@ final class FlowModel: ObservableObject {
     static func teachStages(_ s: PuzzleState, base: CubeColor) -> [SolverStage] {
         switch s {
         case .cube(let f): return SolverBeginner.solve(f, base: base)
-        case .pyra: preconditionFailure("TODO-PYRA Task 12")
+        case .pyra(let p): return PyraBeginner.solve(p, base: base)
         }
     }
 
@@ -183,7 +183,7 @@ final class FlowModel: ObservableObject {
     /// cầm khối khác hướng ⇒ tìm theo ΔE gần nhất); cùng nhãn ⇒ `replan` trên phiên cũ (giữ số bước, thời gian).
     private func replan(from f: PuzzleState, palette p: CubePalette, old: GuideSession) {
         let target = (self.palette ?? p).rgb(old.base)
-        let base = CubeColor.all.min {
+        let base = p.colors.keys.sorted(by: { $0.raw < $1.raw }).min {
             CubeColorMath.deltaE(p.rgb($0), target) < CubeColorMath.deltaE(p.rgb($1), target)
         }!
         state = f

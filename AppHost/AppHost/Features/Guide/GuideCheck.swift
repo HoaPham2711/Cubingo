@@ -31,6 +31,11 @@ enum GuideCheck {
         case .topFace: return GuideCheckSpec(face: .u, indices: Array(0...8), anyRotation: true)
         case .topCorners: return GuideCheckSpec(face: .f, indices: [0, 2], anyRotation: false)
         case .topEdges: return GuideCheckSpec(face: .f, indices: Array(0...8), anyRotation: false)
+        // Pyraminx: mặt đáy (đỉnh nhỏ + tâm sau chặng 1–2, cả mặt sau chặng 3), mặt trước sau chặng 4; lưới xoay 120°.
+        case .pyraTips, .pyraCenters:
+            return GuideCheckSpec(face: .pyra(.d), indices: [0, 2, 4, 5, 7, 8], rotations: 3)
+        case .pyraFirstLayer: return GuideCheckSpec(face: .pyra(.d), indices: Array(0...8), rotations: 3)
+        case .pyraLastLayer: return GuideCheckSpec(face: .pyra(.f), indices: Array(0...8), rotations: 3)
         }
     }
 

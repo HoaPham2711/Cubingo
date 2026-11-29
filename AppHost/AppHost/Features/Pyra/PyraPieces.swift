@@ -87,6 +87,8 @@ final class PyraTables: @unchecked Sendable {
     static let shared = PyraTables()
 
     let edgeIndex: [[UInt8]: Int]
+    /// Khoá cạnh theo chỉ số (nghịch của `edgeIndex`).
+    let edgeKeys: [[UInt8]]
     let centerIndex: [[UInt8]: Int]
     /// `edgeMove[i][m]`: chỉ số sau bước to thứ m (`PyraMove.bigMoves`).
     let edgeMove: [[Int]]
@@ -131,6 +133,7 @@ final class PyraTables: @unchecked Sendable {
         let e = bfs(Self.edgeKey)
         let c = bfs(Self.centerKey)
         edgeIndex = e.0
+        edgeKeys = e.3.map(Self.edgeKey)
         edgeMove = e.1
         edgeDistance = e.2
         centerIndex = c.0

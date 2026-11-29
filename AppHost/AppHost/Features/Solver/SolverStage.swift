@@ -1,8 +1,15 @@
 import Foundation
 
-/// Bảy chặng của Teach me (3×3), theo thứ tự.
+/// Chặng của Teach me: bảy chặng 3×3 (1…7), bốn chặng Pyraminx (101…104).
 enum SolverStageKind: Int, CaseIterable {
     case cross = 1, corners, middle, topCross, topFace, topCorners, topEdges
+    case pyraTips = 101, pyraCenters, pyraFirstLayer, pyraLastLayer
+
+    static let cube3Stages: [SolverStageKind] = [.cross, .corners, .middle, .topCross, .topFace, .topCorners, .topEdges]
+    static let pyraStages: [SolverStageKind] = [.pyraTips, .pyraCenters, .pyraFirstLayer, .pyraLastLayer]
+
+    /// Số thứ tự hiện cho người dùng (1…).
+    var number: Int { rawValue > 100 ? rawValue - 100 : rawValue }
 }
 
 /// Lý do của một nhóm bước (hiện dưới câu hướng dẫn). Màu `edge` là màu BÊN của cạnh (không phải màu nền).
@@ -19,6 +26,12 @@ enum SolverReason: Equatable {
     case placeTopCorners
     case placeTopEdges
     case alignTop
+    // Pyraminx.
+    case pyraHold(bottom: CubeColor, front: CubeColor)
+    case pyraTip(CubeColor, CubeColor, CubeColor)
+    case pyraCenter(CubeColor, CubeColor, CubeColor)
+    case pyraBottomEdge(CubeColor, CubeColor)
+    case pyraLastEdges
 }
 
 /// Một bước chỉ cho người dùng. `reason` chỉ ở bước đầu một nhóm; mọi bước xoay cả khối mang `.hold` của hướng cầm
@@ -27,6 +40,8 @@ struct SolverStep: Equatable {
     let move: PuzzleMove
     let reason: SolverReason?
     let algorithm: SolverAlgorithm?
+    /// Công thức có tên của Pyraminx (3×3 dùng `algorithm`).
+    var pyraAlgorithm: PyraAlgorithm? = nil
 }
 
 struct SolverStage: Equatable {

@@ -35,7 +35,16 @@ enum GuideCheckFlow {
     static func isRequestedSide(grid: [CubeColor], spec: GuideCheckSpec, expected: PuzzleState) -> Bool {
         switch expected {
         case .cube(let f): return grid[4] == f.center(spec.face.cube!)
-        case .pyra: preconditionFailure("TODO-PYRA Task 12")
+        case .pyra:
+            // Không có tâm cố định: đúng mặt ⇔ ở hướng tốt nhất, đa số ô (≥ 5/9) khớp mặt mong đợi.
+            let want = GuideCheck.faceColors(expected, spec.face)
+            var g = grid
+            var best = 0
+            for _ in 0..<3 {
+                best = max(best, zip(g, want).filter { $0 == $1 }.count)
+                g = expected.kind.rotateGrid(g)
+            }
+            return best >= 5
         }
     }
 
@@ -56,7 +65,7 @@ enum GuideCheckFlow {
     static func checkTurn(_ face: PuzzleFace) -> ScanTurn {
         switch face {
         case .cube(let f): return checkTurn(f)
-        case .pyra: preconditionFailure("TODO-PYRA Task 12")
+        case .pyra(let f): return f == .d ? .tiltAwayFromYou : .none
         }
     }
 
@@ -74,7 +83,7 @@ enum GuideCheckFlow {
     static func imageIndices(_ face: PuzzleFace) -> [Int] {
         switch face {
         case .cube: return ScanOrientation.imageIndices(orientation(face))
-        case .pyra: preconditionFailure("TODO-PYRA Task 12")
+        case .pyra: return PyraScanProtocol.imageIndices(orientation(face))
         }
     }
 
