@@ -9,6 +9,8 @@ struct GuideView: View {
     let onFinish: () -> Void
     /// Quét kiểm tra sau chặng (Teach me). `nil` ⇒ ẩn nút "Check my cube".
     var check: GuideCheckHooks?
+    /// Kiểu màu của khối thật (carbon ⇒ ô đen viền màu).
+    var style: ScanStyle = .solid
 
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var showNotation = false
@@ -21,12 +23,13 @@ struct GuideView: View {
     /// Tăng khi Pause ⇒ khối dừng quay ngay.
     @State private var stopToken = 0
 
-    private var top: CubeColor { SolverPieces.opposite(of: session.base, in: session.state) }
+    private var top: CubeColor { GuideText.topColor(base: session.base, state: session.state) }
 
     var body: some View {
         Group {
             if checking, let check, case .stageDone(let kind) = session.phase {
-                GuideCheckPanel(session: session, kind: kind, palette: palette, white: check.white, deps: check.deps,
+                GuideCheckPanel(session: session, kind: kind, palette: palette, white: check.white, style: check.style,
+                                deps: check.deps,
                                 onMatched: { checking = false; check.onMatched() },
                                 onSkip: { checking = false; check.onSkipped() },
                                 onRescan: { checking = false; check.onRescan() })
@@ -80,7 +83,7 @@ struct GuideView: View {
                     .accessibilityLabel(Text("Move notation"))
             }
         }
-        .sheet(isPresented: $showNotation) { GuideNotationSheet() }
+        .sheet(isPresented: $showNotation) { GuideNotationSheet(kind: session.state.kind) }
         .onAppear(perform: openCheckForPreview)
         .onChange(of: session.phase, initial: true) { _, phase in
             if phase != .step { clock.stop() }
@@ -126,7 +129,7 @@ struct GuideView: View {
 
     private var cube: some View {
         Cube3DView(state: session.state, palette: palette, animation: session.animation, speed: prefs.speed,
-                   highlight: session.currentStep?.move, stopToken: stopToken,
+                   highlight: session.currentStep?.move, stopToken: stopToken, style: style,
                    onAnimationEnd: { if autoplay { autoplayTick += 1 } })
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -145,13 +148,13 @@ struct GuideView: View {
             EmptyView()
         case .step:
             if let chip = holdChip {
-                GuideHoldChip(top: chip.top, front: chip.front, palette: palette)
+                GuideHoldChip(hold: chip, palette: palette)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             if let step = session.currentStep {
                 GuideStepCard(move: step.move, showNotation: prefs.showNotation,
                               reason: session.mode == .teach ? reasonText : nil,
-                              algorithm: session.mode == .teach ? step.algorithm : nil)
+                              algorithm: session.mode == .teach ? algorithmName(step) : nil)
             }
             controls(nextEnabled: true)
         }
@@ -230,8 +233,9 @@ struct GuideView: View {
     // MARK: - Chữ
 
     /// Chip hiện ở bước đầu mỗi chặng (và luôn ở bước đầu Just solve it) và ở mọi bước xoay cả khối.
-    private var holdChip: (top: CubeColor, front: CubeColor)? {
-        if case let .hold(t, f)? = session.currentStep?.reason { return (t, f) }
+    private var holdChip: PuzzleHold? {
+        if case let .hold(t, f)? = session.currentStep?.reason { return .cube(top: t, front: f) }
+        if case let .pyraHold(b, f)? = session.currentStep?.reason { return .pyra(bottom: b, front: f) }
         return session.stepIndex == 0 ? session.hold : nil
     }
 
@@ -247,9 +251,16 @@ struct GuideView: View {
         return nil
     }
 
+    private func algorithmName(_ s: SolverStep) -> String? {
+        if let a = s.algorithm { return GuideText.algorithmName(a) }
+        return s.pyraAlgorithm.map(GuideText.algorithmName)
+    }
+
     private static func isHold(_ r: SolverReason) -> Bool {
-        if case .hold = r { return true }
-        return false
+        switch r {
+        case .hold, .pyraHold: return true
+        default: return false
+        }
     }
 }
 
@@ -257,6 +268,7 @@ struct GuideView: View {
 struct GuideCheckHooks {
     let deps: FlowDependencies
     let white: CubeRGB?
+    var style: ScanStyle = .solid
     let onMatched: () -> Void
     let onSkipped: () -> Void
     let onRescan: () -> Void

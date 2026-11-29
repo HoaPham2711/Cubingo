@@ -12,7 +12,7 @@ struct ScanReviewView: View {
         self.flow = flow
         self.deps = deps
         let m = (!manual ? flow.scan.map { ScanReviewModel(scan: $0) } : nil)
-            ?? ScanReviewModel(manualCenters: ScanReviewModel.defaultManualCenters)
+            ?? ScanReviewModel(manual: flow.kind)
         _model = StateObject(wrappedValue: m)
         _outcome = State(initialValue: m.validate())
     }
@@ -27,15 +27,23 @@ struct ScanReviewView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text(model.isManual ? "Enter your cube's colors" : "Check the colors")
+                Text(title)
                     .scaledFont(size: 28, weight: .heavy, design: .rounded)
                     .foregroundColor(DSColor.textPrimary)
-                Text(model.isManual ? "Tap a square, then pick its color. Tap a center to change it."
-                                    : "Tap any square that looks wrong to fix it.")
+                Text(hint)
                     .scaledFont(size: 16, weight: .medium, design: .rounded)
                     .foregroundColor(DSColor.textSecondary)
-                ScanNetView(facelets: model.facelets, palette: model.palette, suspects: model.suspects) { i in
-                    editing = i
+                Group {
+                    switch model.kind {
+                    case .cube3:
+                        ScanNetView(facelets: model.facelets, palette: model.palette, suspects: model.suspects) { i in
+                            editing = i
+                        }
+                    case .pyraminx:
+                        PyraNetView(facelets: model.facelets, palette: model.palette, suspects: model.suspects) { i in
+                            editing = i
+                        }
+                    }
                 }
                 .frame(maxWidth: .infinity)
                 if let editing { picker(for: editing) }
@@ -58,11 +66,26 @@ struct ScanReviewView: View {
         .trackScreen("scan_review")
     }
 
+    private var title: String {
+        guard model.isManual else { return String(localized: "Check the colors") }
+        return model.kind == .pyraminx ? String(localized: "Enter your puzzle's colors")
+                                       : String(localized: "Enter your cube's colors")
+    }
+
+    private var hint: String {
+        switch (model.kind, model.isManual) {
+        case (.cube3, true): return String(localized: "Tap a square, then pick its color. Tap a center to change it.")
+        case (.cube3, false): return String(localized: "Tap any square that looks wrong to fix it.")
+        case (.pyraminx, true): return String(localized: "Tap a triangle, then pick its color.")
+        case (.pyraminx, false): return String(localized: "Tap any triangle that looks wrong to fix it.")
+        }
+    }
+
     private var message: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: isGood ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                 .foregroundColor(isGood ? DSColor.statusGood : DSColor.statusWarning)
-            Text(ScanReviewText.message(outcome, palette: model.palette))
+            Text(ScanReviewText.message(outcome, palette: model.palette, kind: model.kind, fixed: model.autoCorrected.count))
                 .foregroundColor(DSColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -74,7 +97,7 @@ struct ScanReviewView: View {
 
     @ViewBuilder
     private func picker(for index: Int) -> some View {
-        let isCenter = ScanReviewModel.isCenter(index)
+        let isCenter = model.kind.isFixed(index)
         VStack(alignment: .leading, spacing: 10) {
             Text(isCenter ? "Pick the center's color" : "Pick a color")
                 .scaledFont(size: 15, weight: .bold, design: .rounded)
@@ -91,7 +114,7 @@ struct ScanReviewView: View {
                         .foregroundColor(DSColor.textSecondary)
                 }
             } else {
-                swatches(CubeColor.all.map { (String($0.raw), model.palette.rgb($0), model.palette.name($0)) }) { key in
+                swatches(model.labels.map { (String($0.raw), model.palette.rgb($0), model.palette.name($0)) }) { key in
                     if let raw = UInt8(key) { model.set(index, to: CubeColor(raw: raw)) }
                 }
             }

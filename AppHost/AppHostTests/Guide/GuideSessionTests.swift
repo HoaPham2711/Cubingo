@@ -11,8 +11,8 @@ final class GuideSessionTests: XCTestCase {
     private func step(_ s: String) -> SolverStep { SolverStep(move: CubeMove.parse(s)![0], reason: nil, algorithm: nil) }
 
     /// Trạng thái mong đợi = trạng thái đầu áp mọi bước đã làm (tính độc lập từ chỉ số của phiên).
-    private func expectedState(_ s: GuideSession, stages: [SolverStage]) -> CubeFacelets {
-        var moves: [CubeMove] = []
+    private func expectedState(_ s: GuideSession, stages: [SolverStage]) -> PuzzleState {
+        var moves: [PuzzleMove] = []
         for k in 0..<s.stageIndex { moves += stages[k].steps.map(\.move) }
         let current = stages[s.stageIndex].steps
         moves += current.prefix(s.stepIndex).map(\.move)
@@ -24,7 +24,7 @@ final class GuideSessionTests: XCTestCase {
         let stages = SolverBeginner.solve(start, base: start.center(.u))
         let s = GuideSession(mode: .teach, stages: stages, base: start.center(.u))
         XCTAssertEqual(s.stageIndex, 0)
-        XCTAssertEqual(s.state, start)
+        XCTAssertEqual(s.state, .cube(start))
         for _ in 0..<stages[0].steps.count { s.next() }
         XCTAssertEqual(s.phase, .stageDone(.cross))
         XCTAssertEqual(s.state, stages[0].end)
@@ -85,7 +85,7 @@ final class GuideSessionTests: XCTestCase {
 
     func testChangRongDuocBoQua() {
         let start = CubeFacelets.solved(n: 3)
-        let s1 = SolverStage(kind: .cross, steps: [step("R")], start: start)
+        let s1 = SolverStage(kind: .cross, steps: [step("R")], start: .cube(start))
         let empty: (SolverStageKind) -> SolverStage = { SolverStage(kind: $0, steps: [], start: s1.end) }
         let s4 = SolverStage(kind: .topCross, steps: [step("R'")], start: s1.end)
         let stages = [s1, empty(.corners), empty(.middle), s4] +
@@ -165,13 +165,13 @@ final class GuideCheckTests: XCTestCase {
         }
         let cross = GuideCheck.spec(.cross)
         XCTAssertEqual(cross, GuideCheckSpec(face: .d, indices: [1, 3, 5, 7], anyRotation: true))
-        XCTAssertTrue(GuideCheck.matches(rotated(grid(.d), 1), expected: f, spec: cross))
+        XCTAssertTrue(GuideCheck.matches(rotated(grid(.d), 1), expected: .cube(f), spec: cross))
         let middle = GuideCheck.spec(.middle)
         XCTAssertEqual(middle, GuideCheckSpec(face: .f, indices: Array(3...8), anyRotation: false))
-        XCTAssertTrue(GuideCheck.matches(grid(.f), expected: f, spec: middle))
+        XCTAssertTrue(GuideCheck.matches(grid(.f), expected: .cube(f), spec: middle))
         var wrong = grid(.f)
         wrong[4] = CubeColor(raw: (wrong[4].raw + 1) % 6)
-        XCTAssertFalse(GuideCheck.matches(wrong, expected: f, spec: middle))
+        XCTAssertFalse(GuideCheck.matches(wrong, expected: .cube(f), spec: middle))
         XCTAssertEqual(GuideCheck.spec(.topCorners), GuideCheckSpec(face: .f, indices: [0, 2], anyRotation: false))
         XCTAssertEqual(GuideCheck.spec(.topFace).face, .u)
     }

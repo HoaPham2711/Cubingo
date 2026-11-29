@@ -15,10 +15,14 @@ enum FlowMode {
 final class FlowModel: ObservableObject {
     @Published var path: [FlowRoute] = []
     @Published private(set) var puzzle: FlowPuzzle?
+    /// Kiểu màu của lần quét đang dùng (nhập tay ⇒ solid).
+    var style: ScanStyle { scan?.style ?? .solid }
+    /// Loại khối đang giải (chưa chọn ⇒ 3×3).
+    var kind: PuzzleKind { puzzle?.kind ?? .cube3 }
     /// Kết quả quét gần nhất (màn kiểm tra đọc).
     @Published private(set) var scan: ScanResult?
     /// Khối đã kiểm (hợp lệ) và bảng màu của nó.
-    @Published private(set) var cube: CubeFacelets?
+    @Published private(set) var state: PuzzleState?
     @Published private(set) var palette: CubePalette?
     /// Mốc cân trắng của lần quét đã dùng cho khối hiện tại (`nil`: nhập tay / không cân trắng).
     @Published private(set) var whiteReference: CubeRGB?
@@ -61,7 +65,7 @@ final class FlowModel: ObservableObject {
         scan = r
         let review = ScanReviewModel(scan: r)
         switch review.validate() {
-        case .ok(let f), .autoFixed(let f):
+        case .ok(let f) where r.corrected.isEmpty, .autoFixed(let f) where r.corrected.isEmpty:
             finishScan(f, palette: review.palette, white: review.whiteReference)
         default:
             path.append(.review(manual: false))
@@ -69,7 +73,7 @@ final class FlowModel: ObservableObject {
     }
 
     /// Khối hợp lệ từ màn kiểm tra / nhập tay.
-    func didReview(_ f: CubeFacelets, palette: CubePalette, white: CubeRGB? = nil) {
+    func didReview(_ f: PuzzleState, palette: CubePalette, white: CubeRGB? = nil) {
         switch path.last {
         case .scan?, .review?: break
         default: return
@@ -79,13 +83,13 @@ final class FlowModel: ObservableObject {
 
     /// THAY `path` (không chồng): quét lại sau kiểm tra lệch ⇒ màn giải; ngược lại ⇒ màn chọn cách giải. Màn quét
     /// không còn trong chồng ⇒ màn giải đẩy lên sau vẫn là `RealityView` duy nhất.
-    private func finishScan(_ f: CubeFacelets, palette: CubePalette, white: CubeRGB?) {
+    private func finishScan(_ f: PuzzleState, palette: CubePalette, white: CubeRGB?) {
         whiteReference = white
         if isRechecking, let old = session {
             replan(from: f, palette: palette, old: old)
             return
         }
-        cube = f
+        state = f
         self.palette = palette
         autoStartPending = !f.isSolved
         path = [.mode]
@@ -100,7 +104,7 @@ final class FlowModel: ObservableObject {
     /// Nút quay lại của màn chọn cách giải ⇒ quét lại từ đầu.
     func rescanFromMode() {
         scan = nil
-        cube = nil
+        state = nil
         scanGeneration += 1
         path = [.scan]
     }
@@ -116,22 +120,41 @@ final class FlowModel: ObservableObject {
     /// lời giải hai pha; lỗi/hết giờ ⇒ `alert`, không đổi route.
     func startGuide(_ mode: GuideMode, quickSolver: SolverQuick) async {
         // Chỉ từ màn chọn cách giải (bấm hai lần ⇒ không mở hai màn chỉ bước).
-        guard let cube, let palette, !isSolving, path.last == .mode else { return }
+        guard let state, let palette, !isSolving, path.last == .mode else { return }
         let base = palette.baseColor
         switch mode {
         case .teach:
-            begin(GuideSession(mode: .teach, stages: SolverBeginner.solve(cube, base: base), base: base))
+            begin(GuideSession(mode: .teach, stages: Self.teachStages(state, base: base), base: base))
         case .quick:
             isSolving = true
             defer { isSolving = false }
             do {
-                let moves = try await quickSolver.solve(try CubeCubies(facelets: cube))
+                let moves = try await Self.quickMoves(state, quickSolver: quickSolver)
                 let steps = moves.map { SolverStep(move: $0, reason: nil, algorithm: nil) }
-                begin(GuideSession(mode: .quick, stages: [SolverStage(kind: .cross, steps: steps, start: cube)],
+                begin(GuideSession(mode: .quick, stages: [SolverStage(kind: .cross, steps: steps, start: state)],
                                    base: base))
             } catch {
                 alert = .solverFailed
             }
+        }
+    }
+
+    /// Lời giải Teach me theo loại khối.
+    static func teachStages(_ s: PuzzleState, base: CubeColor) -> [SolverStage] {
+        switch s {
+        case .cube(let f): return SolverBeginner.solve(f, base: base)
+        case .pyra(let p): return PyraBeginner.solve(p, base: base)
+        }
+    }
+
+    /// Lời giải Just solve it theo loại khối.
+    static func quickMoves(_ s: PuzzleState, quickSolver: SolverQuick) async throws -> [PuzzleMove] {
+        switch s {
+        case .cube(let f): return try await quickSolver.solve(try CubeCubies(facelets: f)).map(PuzzleMove.cube)
+        case .pyra(let p):
+            let moves = await Task.detached(priority: .userInitiated) { PyraSolver.solve(p) }.value
+            guard let moves else { throw PyraSolverError.invalid }
+            return moves.map(PuzzleMove.pyra)
         }
     }
 
@@ -158,14 +181,14 @@ final class FlowModel: ObservableObject {
 
     /// Lời giải mới từ trạng thái vừa quét lại. Màu nền giữ đúng MÀU THẬT của phiên (nhãn có thể đổi vì lần quét này
     /// cầm khối khác hướng ⇒ tìm theo ΔE gần nhất); cùng nhãn ⇒ `replan` trên phiên cũ (giữ số bước, thời gian).
-    private func replan(from f: CubeFacelets, palette p: CubePalette, old: GuideSession) {
+    private func replan(from f: PuzzleState, palette p: CubePalette, old: GuideSession) {
         let target = (self.palette ?? p).rgb(old.base)
-        let base = CubeColor.all.min {
+        let base = p.colors.keys.sorted(by: { $0.raw < $1.raw }).min {
             CubeColorMath.deltaE(p.rgb($0), target) < CubeColorMath.deltaE(p.rgb($1), target)
         }!
-        cube = f
+        state = f
         palette = p
-        let stages = SolverBeginner.solve(f, base: base)
+        let stages = Self.teachStages(f, base: base)
         if base == old.base {
             old.replan(stages)
         } else {
@@ -187,7 +210,7 @@ final class FlowModel: ObservableObject {
         path = []
         puzzle = nil
         scan = nil
-        cube = nil
+        state = nil
         palette = nil
         whiteReference = nil
         session = nil

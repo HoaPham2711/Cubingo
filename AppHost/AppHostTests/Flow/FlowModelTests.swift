@@ -11,7 +11,7 @@ final class FlowModelTests: XCTestCase {
         flow.choose(.cube3)
         XCTAssertEqual(flow.path, [.scan])
         XCTAssertEqual(flow.puzzle, .cube3)
-        XCTAssertEqual(FlowPuzzle.allCases.filter(\.isAvailable), [.cube3])
+        XCTAssertEqual(FlowPuzzle.allCases.filter(\.isAvailable), [.cube3, .pyramid])
     }
 
     func testStartOverXoaHet() {
@@ -132,7 +132,7 @@ final class FlowModelTests: XCTestCase {
         // Khối đã giải sẵn ⇒ không tự mở.
         let solved = FlowModel()
         solved.choose(.cube3)
-        solved.didReview(.solved(n: 3), palette: .manualDefault)
+        solved.didReview(PuzzleState.solved(n: 3), palette: .manualDefault)
         XCTAssertFalse(solved.consumeAutoStart())
     }
 }

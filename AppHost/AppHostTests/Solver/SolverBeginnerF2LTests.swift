@@ -43,12 +43,12 @@ final class SolverBeginnerF2LTests: XCTestCase {
             let base = start.center(.u)
             let cross = SolverBeginnerF2L.cross(start, base: base)
             XCTAssertEqual(cross.kind, .cross)
-            XCTAssertEqual(cross.start, start)
-            XCTAssertTrue(SolverGoal.cross(cross.end, base: base), "cross \(i)")
-            let corners = SolverBeginnerF2L.corners(cross.end, base: base)
-            XCTAssertTrue(SolverGoal.firstLayer(corners.end, base: base), "corners \(i)")
-            let middle = SolverBeginnerF2L.middle(corners.end, base: base)
-            XCTAssertTrue(SolverGoal.twoLayers(middle.end, base: base), "middle \(i)")
+            XCTAssertEqual(cross.start, .cube(start))
+            XCTAssertTrue(SolverGoal.cross(cross.endCube, base: base), "cross \(i)")
+            let corners = SolverBeginnerF2L.corners(cross.endCube, base: base)
+            XCTAssertTrue(SolverGoal.firstLayer(corners.endCube, base: base), "corners \(i)")
+            let middle = SolverBeginnerF2L.middle(corners.endCube, base: base)
+            XCTAssertTrue(SolverGoal.twoLayers(middle.endCube, base: base), "middle \(i)")
             for (k, s) in [cross, corners, middle].enumerated() { longest[k] = max(longest[k], s.steps.count) }
         }
         // Trần rộng: chặng 2 lặp right trigger 1–5 lần mỗi góc (cách dạy "lặp tới khi xong" của spec 5.7); đo 2026-11-27
@@ -92,11 +92,11 @@ final class SolverBeginnerF2LTests: XCTestCase {
             let sa = [SolverBeginnerF2L.cross(a, base: baseA)]
             let sb = [SolverBeginnerF2L.cross(b, base: baseB)]
             XCTAssertEqual(sa[0].steps.map(\.move), sb[0].steps.map(\.move))
-            let ca = SolverBeginnerF2L.corners(sa[0].end, base: baseA), cb = SolverBeginnerF2L.corners(sb[0].end, base: baseB)
-            XCTAssertEqual(ca.steps.map(\.move), cb.steps.map(\.move))
-            let ma = SolverBeginnerF2L.middle(ca.end, base: baseA), mb = SolverBeginnerF2L.middle(cb.end, base: baseB)
-            XCTAssertEqual(ma.steps.map(\.move), mb.steps.map(\.move))
-            XCTAssertTrue(SolverGoal.twoLayers(mb.end, base: baseB))
+            let ca = SolverBeginnerF2L.corners(sa[0].endCube, base: baseA), cb = SolverBeginnerF2L.corners(sb[0].endCube, base: baseB)
+            XCTAssertEqual(ca.steps.map(\.move) as [PuzzleMove], cb.steps.map(\.move))
+            let ma = SolverBeginnerF2L.middle(ca.endCube, base: baseA), mb = SolverBeginnerF2L.middle(cb.endCube, base: baseB)
+            XCTAssertEqual(ma.steps.map(\.move) as [PuzzleMove], mb.steps.map(\.move))
+            XCTAssertTrue(SolverGoal.twoLayers(mb.endCube, base: baseB))
         }
     }
 

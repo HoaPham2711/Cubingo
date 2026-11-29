@@ -11,6 +11,10 @@ enum AppPreview: String, UIPreviewRoute {
     case home, onboarding, settings, paywall, whatsNew, feedback
     // Route của tính năng (sau sáu route khung).
     case scan, scanTurn, review, mode, guide, guideStageDone, guideCheck, done
+    // Kiểu carbon (ô đen viền màu) của 3×3.
+    case scanCarbon, guideCarbon
+    // Pyraminx.
+    case scanPyra, scanPyraTurn, reviewPyra, modePyra, guidePyra, guidePyraTeach, guidePyraCarbon, donePyra
 
     var isOnboarding: Bool {
         switch self {
@@ -81,15 +85,47 @@ enum AppPreviewSeed {
     static func prepareFlow(_ flow: FlowModel) {
         guard flow.path.isEmpty else { return }
         switch AppPreview.current {
-        case .scan, .scanTurn:
-            ScanPreviewSeed.preset = AppPreview.current == .scan ? .midScan : .turning
+        case .scan, .scanTurn, .scanCarbon:
+            ScanPreviewSeed.preset = AppPreview.current == .scanTurn ? .turning : .midScan
+            ScanPreviewSeed.carbon = AppPreview.current == .scanCarbon
             flow.choose(.cube3)
+        case .scanPyra, .scanPyraTurn:
+            ScanPreviewSeed.preset = AppPreview.current == .scanPyraTurn ? .turning : .midScan
+            ScanPreviewSeed.carbon = true
+            flow.choose(.pyramid)
+        case .reviewPyra:
+            flow.choose(.pyramid)
+            flow.didScan(ScanPreviewSeed.pyraScanResultWithMistake)
+        case .modePyra, .guidePyra, .guidePyraTeach, .donePyra:
+            flow.choose(.pyramid)
+            flow.didReview(.pyra(ScanPreviewSeed.pyraState), palette: ScanPreviewSeed.pyraPalette)
+            _ = flow.consumeAutoStart()
+            switch AppPreview.current {
+            case .guidePyra: flow.begin(GuidePreviewSeed.pyraQuick())
+            case .guidePyraTeach: flow.begin(GuidePreviewSeed.pyraTeach())
+            case .donePyra:
+                flow.begin(GuidePreviewSeed.pyraFinished())
+                flow.didFinishGuide()
+            default: break
+            }
+        case .guidePyraCarbon:
+            flow.choose(.pyramid)
+            var r = ScanPreviewSeed.pyraScanResult
+            r.style = .carbon
+            flow.didScan(r)
+            _ = flow.consumeAutoStart()
+            if let p = flow.state?.pyra { flow.begin(GuidePreviewSeed.pyraTeach(p)) }
+        case .guideCarbon:
+            flow.choose(.cube3)
+            flow.didScan(ScanPreviewSeed.carbonScanResult)
+            _ = flow.consumeAutoStart()
+            flow.begin(GuidePreviewSeed.midMiddleLayer())
         case .review:
             flow.choose(.cube3)
             flow.didScan(ScanPreviewSeed.scanResultWithMistake)
         case .mode, .guide, .guideStageDone, .guideCheck, .done:
             flow.choose(.cube3)
-            flow.didReview(ScanPreviewSeed.state, palette: .manualDefault)
+            flow.didReview(.cube(ScanPreviewSeed.state), palette: .manualDefault)
             // Route `mode` chụp màn chọn cách giải ⇒ không tự vào màn giải.
             _ = flow.consumeAutoStart()
             switch AppPreview.current {

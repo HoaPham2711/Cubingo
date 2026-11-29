@@ -34,7 +34,7 @@ final class FlowEndToEndTests: XCTestCase {
                 stagesSeen += 1
                 // Quét kiểm tra mặt của chặng bằng mẫu màu của trạng thái thật ⇒ khớp.
                 let spec = GuideCheck.spec(s.currentStage.kind)
-                let samples = (0..<9).map { flow.palette!.rgb(s.state.color(spec.face, $0)) }
+                let samples = (0..<9).map { flow.palette!.rgb(s.state.color(spec.face.cube!, $0)) }
                 XCTAssertEqual(GuideCheckFlow.outcome(samples: samples, palette: flow.palette!, spec: spec,
                                                       expected: s.state), .match)
                 flow.checkMatched()

@@ -25,20 +25,20 @@ final class GuideCheckFlowTests: XCTestCase {
     func testKhopVaLechTheoSpec() {
         let start = scrambled(2)
         let stages = SolverBeginner.solve(start, base: start.center(.u))
-        let afterMiddle = stages[2].end
+        let afterMiddle = stages[2].end.cube!
         let middle = GuideCheck.spec(.middle)
         XCTAssertEqual(GuideCheckFlow.outcome(samples: samples(afterMiddle, .f, seed: 3), palette: .manualDefault,
-                                              spec: middle, expected: afterMiddle), .match)
+                                              spec: middle, expected: .cube(afterMiddle)), .match)
         var wrong = samples(afterMiddle, .f, seed: 3)
         wrong[3] = CubePalette.manualDefault.rgb(CubeColor(raw: (afterMiddle.color(.f, 3).raw + 1) % 6))
         XCTAssertEqual(GuideCheckFlow.outcome(samples: wrong, palette: .manualDefault, spec: middle,
-                                              expected: afterMiddle), .mismatch)
+                                              expected: .cube(afterMiddle)), .mismatch)
         // Chữ thập: lưới D chụp nghiêng 270° vẫn khớp.
-        let afterCross = stages[0].end
+        let afterCross = stages[0].end.cube!
         var d = samples(afterCross, .d, seed: 4)
         for _ in 0..<3 { let old = d; for r in 0..<3 { for c in 0..<3 { d[r * 3 + c] = old[(2 - c) * 3 + r] } } }
         XCTAssertEqual(GuideCheckFlow.outcome(samples: d, palette: .manualDefault, spec: GuideCheck.spec(.cross),
-                                              expected: afterCross), .match)
+                                              expected: .cube(afterCross)), .match)
     }
 
     @MainActor
@@ -46,7 +46,7 @@ final class GuideCheckFlowTests: XCTestCase {
         let flow = FlowModel()
         let start = scrambled(5)
         flow.choose(.cube3)
-        flow.didReview(start, palette: .manualDefault)
+        flow.didReview(.cube(start), palette: .manualDefault)
         let base = CubePalette.manualDefault.baseColor
         flow.begin(GuideSession(mode: .teach, stages: SolverBeginner.solve(start, base: base), base: base))
         let s = flow.session!
@@ -62,7 +62,7 @@ final class GuideCheckFlowTests: XCTestCase {
         let flow = FlowModel()
         let start = scrambled(6)
         flow.choose(.cube3)
-        flow.didReview(start, palette: .manualDefault)
+        flow.didReview(.cube(start), palette: .manualDefault)
         let base = CubePalette.manualDefault.baseColor
         flow.begin(GuideSession(mode: .teach, stages: SolverBeginner.solve(start, base: base), base: base))
         let s = flow.session!
@@ -71,12 +71,12 @@ final class GuideCheckFlowTests: XCTestCase {
         flow.startRescan()
         XCTAssertEqual(flow.path.last, .scan)
         let fresh = scrambled(66)
-        flow.didReview(fresh, palette: .manualDefault)
+        flow.didReview(.cube(fresh), palette: .manualDefault)
         let plan = SolverBeginner.solve(fresh, base: base)
         XCTAssertEqual(flow.session?.stageIndex, plan.firstIndex { !$0.steps.isEmpty })
         XCTAssertEqual(flow.session?.stepIndex, 0)
         XCTAssertEqual(flow.session?.base, base)
-        XCTAssertEqual(flow.session?.state, fresh)
+        XCTAssertEqual(flow.session?.state, .cube(fresh))
         XCTAssertEqual(flow.path.last, .guide(.teach))
         XCTAssertEqual(flow.path.filter { $0 == .guide(.teach) }.count, 1)
         XCTAssertFalse(flow.isRechecking)
@@ -88,7 +88,7 @@ final class GuideCheckFlowTests: XCTestCase {
         let flow = FlowModel()
         let start = scrambled(7)
         flow.choose(.cube3)
-        flow.didReview(start, palette: .manualDefault)
+        flow.didReview(.cube(start), palette: .manualDefault)
         let base = CubePalette.manualDefault.baseColor
         flow.begin(GuideSession(mode: .teach, stages: SolverBeginner.solve(start, base: base), base: base))
         flow.startRescan()
@@ -96,32 +96,32 @@ final class GuideCheckFlowTests: XCTestCase {
         var colors: [CubeColor: CubeRGB] = [:]
         for (k, v) in CubePalette.manualDefault.colors { colors[CubeColor(raw: swap[k.raw]!)] = v }
         let fresh = CubeFacelets(n: 3, stickers: scrambled(77).stickers.map { CubeColor(raw: swap[$0.raw]!) })
-        flow.didReview(fresh, palette: CubePalette(colors: colors))
+        flow.didReview(.cube(fresh), palette: CubePalette(colors: colors))
         XCTAssertEqual(flow.session?.base, CubeColor(raw: 3), "trắng giờ là nhãn 3")
         XCTAssertEqual(flow.palette?.colorName(flow.session!.base), .white)
     }
 
     /// Ảnh camera thấy khi đưa mặt `face` của `f` vào camera theo động tác kiểm tra.
     private func image(_ f: CubeFacelets, _ face: CubeFace) -> [CubeRGB] {
-        ScanOrientation.imageIndices(GuideCheckFlow.orientation(face))
+        ScanOrientation.imageIndices(GuideCheckFlow.orientation(.cube(face)))
             .map { CubePalette.manualDefault.rgb(f.stickers[$0]) }
     }
 
     private func afterCross() -> CubeFacelets {
         let start = scrambled(2)
-        return SolverBeginner.solve(start, base: start.center(.u))[0].end
+        return SolverBeginner.solve(start, base: start.center(.u))[0].end.cube!
     }
 
     func testPressDungMatKhop() {
         let f = afterCross()
         XCTAssertEqual(GuideCheckFlow.press(image: image(f, .d), palette: .manualDefault, white: nil,
-                                            spec: GuideCheck.spec(.cross), expected: f), .match)
+                                            spec: GuideCheck.spec(.cross), expected: .cube(f)), .match)
     }
 
     func testPressSaiMat() {
         let f = afterCross()
         XCTAssertEqual(GuideCheckFlow.press(image: image(f, .f), palette: .manualDefault, white: nil,
-                                            spec: GuideCheck.spec(.cross), expected: f), .wrongSide)
+                                            spec: GuideCheck.spec(.cross), expected: .cube(f)), .wrongSide)
     }
 
     func testPressLechTraOLech() {
@@ -130,7 +130,7 @@ final class GuideCheckFlowTests: XCTestCase {
         let k = ScanOrientation.imageIndices(GuideCheckFlow.orientation(.d)).firstIndex(of: 27 + 1)!
         img[k] = CubePalette.manualDefault.rgb(CubeColor(raw: (f.stickers[28].raw + 1) % 6))
         guard case .mismatch(let ix) = GuideCheckFlow.press(image: img, palette: .manualDefault, white: nil,
-                                                            spec: GuideCheck.spec(.corners), expected: f) else {
+                                                            spec: GuideCheck.spec(.corners), expected: .cube(f)) else {
             return XCTFail("phải lệch")
         }
         XCTAssertTrue(ix.contains(28), "\(ix)")
@@ -139,18 +139,18 @@ final class GuideCheckFlowTests: XCTestCase {
     func testPaintGiuTrangThaiVaMauSong() {
         let f = afterCross()
         let live = Array(repeating: CubeRGB(r: 0.3, g: 0.6, b: 0.9), count: 9)
-        let p = GuideCheckFlow.paint(state: f, palette: .manualDefault, face: .d, live: live)
+        let p = GuideCheckFlow.paint(state: .cube(f), palette: .manualDefault, face: .d, live: live)
         XCTAssertEqual(p.colors[0], CubePalette.manualDefault.rgb(f.stickers[0]))
         XCTAssertEqual(p.colors[31], live[4])
-        XCTAssertEqual(GuideCheckFlow.paint(state: f, palette: .manualDefault, face: .d, live: []).colors[31],
+        XCTAssertEqual(GuideCheckFlow.paint(state: .cube(f), palette: .manualDefault, face: .d, live: []).colors[31],
                        CubePalette.manualDefault.rgb(f.stickers[31]))
     }
 
     func testCheckTurn() {
         for face: CubeFace in [.u, .d, .f] {
-            XCTAssertEqual(ScanOrientation.frontFace(GuideCheckFlow.orientation(face)), face)
+            XCTAssertEqual(ScanOrientation.frontFace(GuideCheckFlow.orientation(.cube(face))), face)
         }
-        XCTAssertEqual(GuideCheckFlow.checkTurn(.d), .tiltAwayFromYou)
-        XCTAssertEqual(GuideCheckFlow.checkTurn(.f), ScanTurn.none)
+        XCTAssertEqual(GuideCheckFlow.checkTurn(CubeFace.d), .tiltAwayFromYou)
+        XCTAssertEqual(GuideCheckFlow.checkTurn(CubeFace.f), ScanTurn.none)
     }
 }

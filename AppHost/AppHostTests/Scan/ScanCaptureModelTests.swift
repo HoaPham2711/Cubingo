@@ -25,11 +25,11 @@ final class ScanCaptureModelTests: XCTestCase {
             let o = m.capture()
             if i < 5 { XCTAssertEqual(o, .accepted, "bước \(i)") } else {
                 guard case .finished(let r) = o else { return XCTFail("\(o)") }
-                XCTAssertEqual(r.facelets, state)
+                XCTAssertEqual(r.facelets, .cube(state))
             }
         }
         XCTAssertEqual(m.capturedCount, 6)
-        XCTAssertEqual(m.result?.facelets, state)
+        XCTAssertEqual(m.result?.facelets, .cube(state))
     }
 
     func testMatTrungBiTuChoi() {
@@ -74,7 +74,7 @@ final class ScanCaptureModelTests: XCTestCase {
         let m = ScanCaptureModel()
         for i in 0..<6 { show(m, images[i]); m.capture() }
         guard case .finished(let r) = m.capture() else { return XCTFail() }
-        XCTAssertEqual(r.facelets, state)
+        XCTAssertEqual(r.facelets, .cube(state))
     }
 
     func testChupMatDeuMauVanNhan() {

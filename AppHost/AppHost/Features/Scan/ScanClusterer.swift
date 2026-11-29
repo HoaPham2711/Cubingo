@@ -2,7 +2,7 @@ import Foundation
 
 /// Kết quả quét: khối theo nhãn nhóm màu + bảng màu đo được + độ tin cậy từng ô.
 struct ScanResult: Equatable {
-    let facelets: CubeFacelets
+    let facelets: PuzzleState
     let palette: CubePalette
     /// ΔE tới nhóm tốt thứ hai − ΔE tới nhóm được gán (tâm = 100). Thấp ⇒ đáng nghi.
     let confidence: [Double]
@@ -11,11 +11,15 @@ struct ScanResult: Equatable {
     /// Mẫu thô của tâm dùng làm mốc cân trắng (`nil` ⇒ không cân trắng). Quét kiểm tra sau chặng cân trắng bằng mốc
     /// này để so được với `palette` (đã cân trắng).
     var whiteReference: CubeRGB? = nil
+    /// Kiểu màu của khối (carbon ⇒ màu lấy ở viền ô; khối 3D vẽ ô đen viền màu).
+    var style: ScanStyle = .solid
+    /// Ô bộ giải mẫu đã tự sửa sang màu khác màu gần nhất (Pyraminx) — màn kiểm tra tô cam.
+    var corrected: Set<Int> = []
 
     static func == (a: ScanResult, b: ScanResult) -> Bool {
         a.facelets == b.facelets && a.palette == b.palette && a.confidence == b.confidence
             && a.ambiguousCenters?.0 == b.ambiguousCenters?.0 && a.ambiguousCenters?.1 == b.ambiguousCenters?.1
-            && a.whiteReference == b.whiteReference
+            && a.whiteReference == b.whiteReference && a.style == b.style && a.corrected == b.corrected
     }
 }
 
@@ -26,6 +30,13 @@ enum ScanClusterer {
     /// Tâm dùng để cân trắng phải sáng (L* > 50) và ít sắc nhất với C* < 40 — đèn vàng ấm đẩy tâm trắng lên C* ≈ 27;
     /// tâm đen không phải mốc trắng.
     static let whiteReferenceMaxChroma = 40.0
+
+    static func cluster(_ samples: [CubeRGB], kind: PuzzleKind) -> ScanResult {
+        switch kind {
+        case .cube3: return cluster(samples, n: 3)
+        case .pyraminx: return PyraClusterer.cluster(samples)
+        }
+    }
 
     static func cluster(_ samples: [CubeRGB], n: Int) -> ScanResult {
         precondition(n == 3, "Đợt A chỉ quét 3×3")
@@ -74,7 +85,7 @@ enum ScanClusterer {
                 break search
             }
         }
-        return ScanResult(facelets: CubeFacelets(n: 3, stickers: stickers), palette: palette,
+        return ScanResult(facelets: .cube(CubeFacelets(n: 3, stickers: stickers)), palette: palette,
                           confidence: confidence, ambiguousCenters: ambiguous, whiteReference: whiteRef)
     }
 }

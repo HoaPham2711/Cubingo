@@ -6,6 +6,8 @@ enum ScanTurn: Equatable {
     case none
     /// Xoay cả khối sang trái 90°: mặt phải ra trước.
     case left
+    /// Xoay cả khối sang trái 120° (Pyraminx): mặt bên phải-sau ra trước.
+    case leftThird
     /// Lật mặt trên về phía mình 90°: mặt trên ra trước.
     case tiltTowardYou
     /// Lật tiếp 180° cùng chiều `tiltTowardYou`.
@@ -22,6 +24,7 @@ enum ScanOrientation {
         switch t {
         case .none: return simd_quatf(angle: 0, axis: SIMD3(0, 1, 0))
         case .left: return simd_quatf(angle: -.pi / 2, axis: SIMD3(0, 1, 0))
+        case .leftThird: return simd_quatf(angle: -2 * .pi / 3, axis: SIMD3(0, 1, 0))
         case .tiltTowardYou: return simd_quatf(angle: .pi / 2, axis: SIMD3(1, 0, 0))
         case .flipTowardYou: return simd_quatf(angle: .pi, axis: SIMD3(1, 0, 0))
         case .tiltAwayFromYou: return simd_quatf(angle: -.pi / 2, axis: SIMD3(1, 0, 0))

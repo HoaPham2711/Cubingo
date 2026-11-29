@@ -26,25 +26,49 @@ enum GuideCheckFlow {
 
     /// Mặt đang thấy có đúng là mặt được yêu cầu không (tâm khớp) — gác tự chụp ở chế độ kiểm tra.
     static func isRequestedSide(_ s: [CubeRGB], palette: CubePalette, white: CubeRGB?, spec: GuideCheckSpec,
-                                expected: CubeFacelets) -> Bool {
-        guard s.count == 9 else { return false }
-        return classify(s, palette: palette, white: white)[4] == expected.center(spec.face)
+                                expected: PuzzleState) -> Bool {
+        guard s.count == expected.kind.cellsPerFace else { return false }
+        return isRequestedSide(grid: classify(s, palette: palette, white: white), spec: spec, expected: expected)
+    }
+
+    /// 3×3: tâm khớp.
+    static func isRequestedSide(grid: [CubeColor], spec: GuideCheckSpec, expected: PuzzleState) -> Bool {
+        switch expected {
+        case .cube(let f): return grid[4] == f.center(spec.face.cube!)
+        case .pyra:
+            // Không có tâm cố định: đúng mặt ⇔ ở hướng tốt nhất, đa số ô (≥ 5/9) khớp mặt mong đợi.
+            let want = GuideCheck.faceColors(expected, spec.face)
+            var g = grid
+            var best = 0
+            for _ in 0..<3 {
+                best = max(best, zip(g, want).filter { $0 == $1 }.count)
+                g = expected.kind.rotateGrid(g)
+            }
+            return best >= 5
+        }
     }
 
     static func outcome(samples: [CubeRGB], palette: CubePalette, white: CubeRGB?, spec: GuideCheckSpec,
-                        expected: CubeFacelets) -> GuideCheckOutcome {
+                        expected: PuzzleState) -> GuideCheckOutcome {
         GuideCheck.matches(classify(samples, palette: palette, white: white), expected: expected, spec: spec)
             ? .match : .mismatch
     }
 
     static func outcome(samples: [CubeRGB], palette: CubePalette, spec: GuideCheckSpec,
-                        expected: CubeFacelets) -> GuideCheckOutcome {
+                        expected: PuzzleState) -> GuideCheckOutcome {
         GuideCheck.matches(classify(samples, palette: palette), expected: expected, spec: spec) ? .match : .mismatch
     }
 
     // MARK: - Quét kiểm tra ngay trong màn giải
 
     /// Động tác đưa mặt cần kiểm vào camera, từ cách cầm của màn giải (mặt trên lên trên, mặt trước hướng về mình).
+    static func checkTurn(_ face: PuzzleFace) -> ScanTurn {
+        switch face {
+        case .cube(let f): return checkTurn(f)
+        case .pyra(let f): return f == .d ? .tiltAwayFromYou : .none
+        }
+    }
+
     static func checkTurn(_ face: CubeFace) -> ScanTurn {
         switch face {
         case .u: return .tiltTowardYou
@@ -53,41 +77,64 @@ enum GuideCheckFlow {
         }
     }
 
-    static func orientation(_ face: CubeFace) -> simd_quatf { ScanOrientation.rotation(checkTurn(face)) }
+    static func orientation(_ face: PuzzleFace) -> simd_quatf { ScanOrientation.rotation(checkTurn(face)) }
 
-    /// Ảnh camera (thứ tự đọc ảnh) ⇒ lưới 9 ô của `face` theo thứ tự đọc của mặt.
-    static func faceGrid(_ image: [CubeRGB], face: CubeFace) -> [CubeRGB] {
+    /// Ô (facelet) camera thấy khi đưa `face` vào camera, theo thứ tự đọc ảnh.
+    static func imageIndices(_ face: PuzzleFace) -> [Int] {
+        switch face {
+        case .cube: return ScanOrientation.imageIndices(orientation(face))
+        case .pyra: return PyraScanProtocol.imageIndices(orientation(face))
+        }
+    }
+
+    /// Khung camera của mặt cần kiểm.
+    static func layout(_ face: PuzzleFace) -> ScanCellLayout {
+        switch face {
+        case .cube: return .square(3)
+        case .pyra: return PyraScanProtocol.layout(orientation(face))
+        }
+    }
+
+    static func cellsPerFace(_ face: PuzzleFace) -> Int {
+        switch face {
+        case .cube, .pyra: return 9
+        }
+    }
+
+    /// Ảnh camera (thứ tự đọc ảnh) ⇒ lưới ô của `face` theo thứ tự đọc của mặt.
+    static func faceGrid(_ image: [CubeRGB], face: PuzzleFace) -> [CubeRGB] {
         var grid = image
-        for (k, idx) in ScanOrientation.imageIndices(orientation(face)).enumerated() where k < image.count {
-            grid[idx - face.rawValue * 9] = image[k]
+        let n = cellsPerFace(face)
+        for (k, idx) in imageIndices(face).enumerated() where k < image.count {
+            grid[idx - face.index * n] = image[k]
         }
         return grid
     }
 
     static func press(image: [CubeRGB], palette: CubePalette, white: CubeRGB?, spec: GuideCheckSpec,
-                      expected: CubeFacelets) -> GuideCheckPress {
-        guard image.count == 9 else { return .wrongSide }
+                      expected: PuzzleState) -> GuideCheckPress {
+        let n = expected.kind.cellsPerFace
+        guard image.count == n else { return .wrongSide }
         let grid = classify(faceGrid(image, face: spec.face), palette: palette, white: white)
-        guard grid[4] == expected.center(spec.face) else { return .wrongSide }
+        guard isRequestedSide(grid: grid, spec: spec, expected: expected) else { return .wrongSide }
         if GuideCheck.matches(grid, expected: expected, spec: spec) { return .match }
-        let want = (0..<9).map { expected.color(spec.face, $0) }
+        let want = GuideCheck.faceColors(expected, spec.face)
         var g = grid
         var best: [Int]?
-        for _ in 0..<(spec.anyRotation ? 4 : 1) {
+        for _ in 0..<spec.rotations {
             let bad = spec.indices.filter { g[$0] != want[$0] }
             if best == nil || bad.count < best!.count { best = bad }
-            let old = g
-            for r in 0..<3 { for c in 0..<3 { g[r * 3 + c] = old[(2 - c) * 3 + r] } }
+            g = expected.kind.rotateGrid(g)
         }
-        return .mismatch((best ?? []).map { spec.face.rawValue * 9 + $0 })
+        return .mismatch((best ?? []).map { spec.face.index * n + $0 })
     }
 
     /// Màu cho khối 3D khi kiểm tra: mọi ô theo trạng thái mong đợi, riêng mặt `face` nhận màu camera sống.
-    static func paint(state: CubeFacelets, palette: CubePalette, face: CubeFace, live: [CubeRGB]) -> Cube3DPaint {
+    static func paint(state: PuzzleState, palette: CubePalette, face: PuzzleFace, live: [CubeRGB]) -> Cube3DPaint {
         var c: [Int: CubeRGB] = [:]
         for i in state.stickers.indices { c[i] = palette.rgb(state.stickers[i]) }
-        if live.count == 9 {
-            for (k, idx) in ScanOrientation.imageIndices(orientation(face)).enumerated() { c[idx] = live[k] }
+        if live.count == cellsPerFace(face) {
+            for (k, idx) in imageIndices(face).enumerated() { c[idx] = live[k] }
         }
         return Cube3DPaint(colors: c)
     }

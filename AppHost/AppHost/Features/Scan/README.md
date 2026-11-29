@@ -12,3 +12,8 @@ trạng thái mẫu cố định.
 | `scan` | Màn quét: đã chụp 2 mặt, đang nhận màu mặt 3 |
 | `scanTurn` | Màn quét: đã chụp 3 mặt, đang hiện mũi tên chờ xoay |
 | `review` | Màn kiểm tra màu, một ô bị đọc sai (có thông báo lỗi) |
+| `scanCarbon` | Màn quét khối kiểu carbon (ô đen viền màu), đã chụp 2 mặt |
+
+Kiểu carbon (`ScanStyle`): mỗi ô lấy hai mẫu — vùng giữa (thu 0,4) và dải viền (0,70–0,95, giữ phần sáng). Vùng giữa ít
+sắc mà viền nhiều sắc/sáng hơn hẳn ở ≥ 2/3 số ô của cả lần quét ⇒ carbon, màu lấy ở viền. Ngưỡng chốt bằng pixel thật từ
+ảnh khối carbon của user (`ScanCarbonFixtures`).

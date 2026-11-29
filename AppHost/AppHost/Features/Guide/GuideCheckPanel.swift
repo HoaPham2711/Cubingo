@@ -7,18 +7,35 @@ struct GuideCheckPanel: View {
     let kind: SolverStageKind
     let palette: CubePalette
     let white: CubeRGB?
+    /// Kiểu màu của khối (carbon ⇒ lấy màu ở viền ô).
+    let style: ScanStyle
     let deps: FlowDependencies
     let onMatched: () -> Void
     let onSkip: () -> Void
     let onRescan: () -> Void
 
-    @StateObject private var camera = ScanCamera()
+    @StateObject private var camera: ScanCamera
     @State private var live: [CubeRGB] = []
     @State private var tip: ScanLightTip?
     @State private var token = 0
     @State private var effect: Cube3DEffect?
     /// Lệch: ô lệch (đỏ liên tục trên khối) + ảnh đã chụp (giữ trên khối thay cho màu sống).
     @State private var mismatch: (marked: Set<Int>, image: [CubeRGB])?
+
+    init(session: GuideSession, kind: SolverStageKind, palette: CubePalette, white: CubeRGB?, style: ScanStyle,
+         deps: FlowDependencies, onMatched: @escaping () -> Void, onSkip: @escaping () -> Void,
+         onRescan: @escaping () -> Void) {
+        self.session = session
+        self.kind = kind
+        self.palette = palette
+        self.white = white
+        self.style = style
+        self.deps = deps
+        self.onMatched = onMatched
+        self.onSkip = onSkip
+        self.onRescan = onRescan
+        _camera = StateObject(wrappedValue: ScanCamera(kind: session.state.kind))
+    }
 
     private var spec: GuideCheckSpec { GuideCheck.spec(kind) }
     private var onRequestedSide: Bool {
@@ -34,9 +51,10 @@ struct GuideCheckPanel: View {
                 camera.expect(spec.face)
             }
             .onDisappear { camera.stop() }
-            .onReceive(camera.$samples) { s in
-                guard s.count == 9 else { return }
-                live = live.count == 9 ? ScanCaptureModel.smooth(live, s) : s
+            .onReceive(camera.$cells) { c in
+                guard c.count == session.state.kind.cellsPerFace else { return }
+                let s = c.map(style.color)
+                live = live.count == s.count ? ScanCaptureModel.smooth(live, s) : s
                 tip = ScanLighting.tip(s)
             }
             // Chưa thấy đúng mặt ⇒ nhắc lại mũi tên + động tác mẫu mỗi 2,5 s.
@@ -69,10 +87,10 @@ struct GuideCheckPanel: View {
                        paint: GuideCheckFlow.paint(state: session.state, palette: palette, face: spec.face,
                                                    live: mismatch?.image ?? (onRequestedSide ? live : [])),
                        glow: spec.face, effect: effect, marked: mismatch?.marked ?? [],
-                       accessibilityText: ScanText.turn(turn))
+                       accessibilityText: ScanText.turn(turn), style: style)
                 .aspectRatio(1, contentMode: .fit)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            ScanShutterButton(ready: live.count == 9 && mismatch == nil, action: press)
+            ScanShutterButton(ready: live.count == session.state.kind.cellsPerFace && mismatch == nil, action: press)
                 .disabled(mismatch != nil)
         }
     }
@@ -101,7 +119,8 @@ struct GuideCheckPanel: View {
                 .foregroundColor(DSColor.textPrimary)
                 .multilineTextAlignment(.center)
             Button(action: onRescan) {
-                Label("Scan whole cube", systemImage: "camera.viewfinder")
+                Label(session.state.kind == .pyraminx ? String(localized: "Scan whole puzzle") : String(localized: "Scan whole cube"),
+                      systemImage: "camera.viewfinder")
             }
             .buttonStyle(StyleThickButton())
             Button(action: onSkip) {

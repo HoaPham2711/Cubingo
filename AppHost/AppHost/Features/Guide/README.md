@@ -11,3 +11,4 @@ màu là tham số), `GuideCheck` (quét kiểm tra sau chặng; làm ngay trong
 | `guideStageDone` | Vừa xong chặng 1 ("Stage complete!") |
 | `guideCheck` | Quét kiểm tra ngay trong màn giải (camera + khối quay mặt cần kiểm, mũi tên) |
 | `done` | Màn ăn mừng sau Just solve it |
+| `guideCarbon` | Teach me giữa chặng 3, khối 3D kiểu carbon (ô đen viền màu) |

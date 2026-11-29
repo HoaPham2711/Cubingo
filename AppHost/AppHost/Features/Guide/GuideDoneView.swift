@@ -26,7 +26,9 @@ struct GuideDoneView: View {
                     .scaledFont(size: 20, weight: .bold, design: .rounded)
                     .foregroundColor(DSColor.textSecondary)
                 Spacer()
-                Button("Solve another cube") { flow.startOver() }
+                Button(flow.kind == .pyraminx ? String(localized: "Solve another puzzle") : String(localized: "Solve another cube")) {
+                    flow.startOver()
+                }
                     .buttonStyle(StyleThickButton())
             }
             .padding(24)

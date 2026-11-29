@@ -5,6 +5,20 @@ trong `docs/superpowers/`. Mẫu tiêu đề: `## <ngày> — <tiêu đề> (<nh
 bằng `python3 tools/factory/roadmap.py debt`. App sinh từ template tag `v0.6.0-1-g20b1621` ngày 2026-11-27; việc tay trước bản
 đầu tiên ở `docs/NEW_APP_CHECKLIST.md`.
 
+## 2026-11-29 — Pyraminx + kiểu màu carbon (claude/rubik-triangular-4-face-cd1663, merged, device một phần)
+
+Luồng thành chung cho mọi loại khối (`Features/Puzzle/`: `PuzzleState/Move/Face`, `Puzzle3DGeometry`); lưới vàng 3×3
+(`PuzzleGoldenTests`) chứng minh 3×3 không đổi. Quét tự nhận kiểu carbon (ô đen, màu ở viền nhựa) cho mọi loại khối,
+ngưỡng chốt bằng pixel thật từ ảnh khối của user. Pyraminx (`Features/Pyra/`): quét 4 mặt khung tam giác, gom màu không
+cần tâm, kiểm hợp lệ bằng bảng BFS, Just solve it ngắn nhất (IDA*, ≤ 11 + 4 đỉnh), Teach me 4 chặng (tầng cuối 3 công
+thức có tên, test vét cạn), khối 3D tứ diện 14 miếng. Spec `docs/superpowers/specs/2026-11-29-cubingo-pyraminx-design.md`,
+plan `docs/superpowers/plans/2026-11-29-cubingo-pyraminx.md`. Kế tiếp: user chạy
+`docs/superpowers/plans/2026-11-29-cubingo-pyraminx-device-checklist.md`.
+Thử BonGao: quét đầu kém ⇒ sửa (1) mặt đáy khung tam giác đỉnh xuống, (2) không cân trắng theo viền xanh dương,
+(3) giải mẫu ra khối hợp lệ khớp nhất `PyraDecoder`, (4) màu ô = mode hue pixel nhựa, (5) tự tìm tam giác trong ảnh
+`ScanTriangle`; mẫu thật ở `PyraDeviceScans`. User: "ổn hơn". Chưa: giải xong trọn khối thật bằng Teach me.
+Nợ: 3×3 carbon chưa thử khối thật; nhập tay Pyraminx chỉ 4 màu mặc định; chữ to nhất ngắt "counterclockwise" giữa từ (cả 3×3).
+
 ## 2026-11-28 — Thiết kế lại màn quét: khối 3D sống, nút ✓, mũi tên (claude/scan-redesign, chưa merge, chưa device)
 
 Màn quét "không cần đọc chữ": camera ở trên, khối 3D RealityKit ở dưới nhận màu camera sống; bấm ✓ từng mặt; mũi tên

@@ -16,7 +16,7 @@ final class ScanReviewModelTests: XCTestCase {
     func testQuetDungThiOk() {
         let f = state(1)
         let m = ScanReviewModel(scan: scan(f))
-        XCTAssertEqual(m.validate(), .ok(f))
+        XCTAssertEqual(m.validate(), .ok(.cube(f)))
         XCTAssertNil(m.issue)
     }
 
@@ -32,7 +32,7 @@ final class ScanReviewModelTests: XCTestCase {
         guard case .issue(.colorCount)? = Optional(m.validate()) else { return XCTFail("phải là lỗi đếm màu") }
         XCTAssertTrue(m.suspects.contains(i))
         m.set(i, to: CubeColor(raw: 4))
-        XCTAssertEqual(m.validate(), .ok(f))
+        XCTAssertEqual(m.validate(), .ok(.cube(f)))
         XCTAssertEqual(m.suspects, [])
     }
 
@@ -52,7 +52,7 @@ final class ScanReviewModelTests: XCTestCase {
             let rotated = CubeValidation.rotatingGrid(f, .u, 1)
             guard CubeValidation.repairScanOrientation(rotated) == f else { continue }
             let m = ScanReviewModel(scan: scan(rotated))
-            XCTAssertEqual(m.validate(), .autoFixed(f))
+            XCTAssertEqual(m.validate(), .autoFixed(.cube(f)))
             XCTAssertEqual(m.facelets, f.stickers.map { Optional($0) })
             return
         }
@@ -95,7 +95,7 @@ final class ScanReviewModelTests: XCTestCase {
         m.set(CubeFace.u.rawValue * 9, to: f.stickers[CubeFace.u.rawValue * 9])
         XCTAssertEqual(m.validate(), .ambiguousCenters)
         m.set(CubeFace.r.rawValue * 9, to: f.stickers[CubeFace.r.rawValue * 9])
-        XCTAssertEqual(m.validate(), .ok(f))
+        XCTAssertEqual(m.validate(), .ok(.cube(f)))
     }
 
     func testThongBaoChepDungSpec() {

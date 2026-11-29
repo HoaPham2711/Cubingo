@@ -21,7 +21,7 @@ final class ScanClustererTests: XCTestCase {
                 let f = state(UInt64(200 + i))
                 let samples = ScanFixtures.samples(for: f, palette: .manualDefault, cond, seed: UInt64(i))
                 let r = ScanClusterer.cluster(samples, n: 3)
-                XCTAssertEqual(r.facelets, f, "\(cond.name) #\(i)")
+                XCTAssertEqual(r.facelets, .cube(f), "\(cond.name) #\(i)")
                 for c in CubeColor.all { XCTAssertEqual(r.facelets.stickers.filter { $0 == c }.count, 9) }
                 XCTAssertNil(r.ambiguousCenters, "\(cond.name) #\(i)")
                 XCTAssertEqual(r.confidence.count, 54)
@@ -63,7 +63,7 @@ final class ScanClustererTests: XCTestCase {
         for i in 0..<20 {
             let f = state(UInt64(400 + i))
             let r = ScanClusterer.cluster(ScanFixtures.samples(for: f, palette: palette, .daylight, seed: UInt64(i)), n: 3)
-            XCTAssertEqual(r.facelets, f)
+            XCTAssertEqual(r.facelets, .cube(f))
             XCTAssertEqual(r.palette.colorName(CubeColor(raw: 1)), .purple)
             XCTAssertEqual(r.palette.colorName(CubeColor(raw: 4)), .pink)
             XCTAssertEqual(r.palette.colorName(CubeColor(raw: 5)), .black)

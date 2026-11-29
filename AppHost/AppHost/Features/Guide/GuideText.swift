@@ -3,6 +3,13 @@ import Foundation
 /// Mọi chữ của màn chỉ bước. Màu luôn là THAM SỐ (tên đo từ khối thật qua `CubePalette`), không nối chuỗi.
 enum GuideText {
     /// Câu của một bước, nhìn từ phía trước (spec 5.6).
+    static func sentence(_ m: PuzzleMove) -> String {
+        switch m {
+        case .cube(let c): return sentence(c)
+        case .pyra(let p): return sentence(p)
+        }
+    }
+
     static func sentence(_ m: CubeMove) -> String {
         switch (m.axis, m.turns) {
         case (.face(.r), 1): return String(localized: "Turn the right side up")
@@ -45,12 +52,16 @@ enum GuideText {
         case .topFace: return String(localized: "\(top) face")
         case .topCorners: return String(localized: "\(top) corners")
         case .topEdges: return String(localized: "\(top) edges")
+        case .pyraTips: return String(localized: "Tips")
+        case .pyraCenters: return String(localized: "Centers")
+        case .pyraFirstLayer: return String(localized: "\(base) face")
+        case .pyraLastLayer: return String(localized: "Last layer")
         }
     }
 
     static func stageHeader(_ k: SolverStageKind, base: String, top: String) -> String {
         let title = stageTitle(k, base: base, top: top)
-        return String(localized: "Stage \(k.rawValue) · \(title)")
+        return String(localized: "Stage \(k.number) · \(title)")
     }
 
     /// Một câu mục tiêu mỗi chặng (≤ 70 ký tự).
@@ -63,6 +74,25 @@ enum GuideText {
         case .topFace: return String(localized: "Turn the whole top \(top)")
         case .topCorners: return String(localized: "Move the top corners to their right spots")
         case .topEdges: return String(localized: "Move the last edges into place to finish the cube")
+        case .pyraTips: return String(localized: "Twist each small tip so it matches the colors below it")
+        case .pyraCenters: return String(localized: "Turn the corners so every face's centers match")
+        case .pyraFirstLayer: return String(localized: "Finish the \(base) face with its three edges")
+        case .pyraLastLayer: return String(localized: "Move the last three edges into place to finish the puzzle")
+        }
+    }
+
+    /// Màu "đỉnh" của chữ chặng: 3×3 = tâm đối diện màu nền.
+    static func topColor(base: CubeColor, state: PuzzleState) -> CubeColor {
+        switch state {
+        case .cube(let f): return SolverPieces.opposite(of: base, in: f)
+        case .pyra: return base
+        }
+    }
+
+    static func hold(_ h: PuzzleHold, palette: CubePalette) -> String {
+        switch h {
+        case let .cube(top, front): return hold(top: palette.name(top), front: palette.name(front))
+        case let .pyra(bottom, front): return pyraHold(bottom: palette.name(bottom), front: palette.name(front))
         }
     }
 
@@ -104,6 +134,62 @@ enum GuideText {
             return String(localized: "Keep the finished side at the back, then cycle the edges")
         case .alignTop:
             return String(localized: "Turn the top until the corners match the sides")
+        case let .pyraHold(bottom, front):
+            return pyraHold(bottom: palette.name(bottom), front: palette.name(front))
+        case let .pyraTip(c1, c2, c3):
+            let n1 = palette.name(c1), n2 = palette.name(c2), n3 = palette.name(c3)
+            return String(localized: "Twist this tip until it matches the \(n1), \(n2) and \(n3) centers")
+        case let .pyraCenter(c1, c2, c3):
+            let n1 = palette.name(c1), n2 = palette.name(c2), n3 = palette.name(c3)
+            return String(localized: "Turn this corner until its \(n1), \(n2) and \(n3) centers match their faces")
+        case let .pyraBottomEdge(c1, c2):
+            let n1 = palette.name(c1), n2 = palette.name(c2)
+            return String(localized: "Bring the \(n1)-\(n2) edge down into the \(b) face")
+        case .pyraLastEdges:
+            return String(localized: "Line up the top, then use the edge moves to finish")
+        }
+    }
+
+    static func algorithmName(_ a: PyraAlgorithm) -> String {
+        switch a {
+        case .cycleLeft: return String(localized: "Edge cycle left")
+        case .cycleRight: return String(localized: "Edge cycle right")
+        case .flip: return String(localized: "Edge flip")
+        }
+    }
+
+    static func pyraHold(bottom: String, front: String) -> String {
+        String(localized: "Hold: \(bottom) face down, \(front) face toward you")
+    }
+
+    /// Câu của một bước Pyraminx (đỉnh gọi theo vị trí khi cầm: trên, trước-trái, trước-phải, sau).
+    static func sentence(_ m: PyraMove) -> String {
+        let cw = m.turns == 1
+        switch (m.kind, m.vertex) {
+        case (.big, .u): return cw ? String(localized: "Turn the top corner clockwise")
+                                   : String(localized: "Turn the top corner counterclockwise")
+        case (.big, .l): return cw ? String(localized: "Turn the front-left corner clockwise")
+                                   : String(localized: "Turn the front-left corner counterclockwise")
+        case (.big, .r): return cw ? String(localized: "Turn the front-right corner clockwise")
+                                   : String(localized: "Turn the front-right corner counterclockwise")
+        case (.big, .b): return cw ? String(localized: "Turn the back corner clockwise")
+                                   : String(localized: "Turn the back corner counterclockwise")
+        case (.tip, .u): return cw ? String(localized: "Twist the top tip clockwise")
+                                   : String(localized: "Twist the top tip counterclockwise")
+        case (.tip, .l): return cw ? String(localized: "Twist the front-left tip clockwise")
+                                   : String(localized: "Twist the front-left tip counterclockwise")
+        case (.tip, .r): return cw ? String(localized: "Twist the front-right tip clockwise")
+                                   : String(localized: "Twist the front-right tip counterclockwise")
+        case (.tip, .b): return cw ? String(localized: "Twist the back tip clockwise")
+                                   : String(localized: "Twist the back tip counterclockwise")
+        case (.rotation, .u): return cw ? String(localized: "Turn the whole puzzle clockwise around the top corner")
+                                        : String(localized: "Turn the whole puzzle counterclockwise around the top corner")
+        case (.rotation, .l): return cw ? String(localized: "Turn the whole puzzle clockwise around the front-left corner")
+                                        : String(localized: "Turn the whole puzzle counterclockwise around the front-left corner")
+        case (.rotation, .r): return cw ? String(localized: "Turn the whole puzzle clockwise around the front-right corner")
+                                        : String(localized: "Turn the whole puzzle counterclockwise around the front-right corner")
+        case (.rotation, .b): return cw ? String(localized: "Turn the whole puzzle clockwise around the back corner")
+                                        : String(localized: "Turn the whole puzzle counterclockwise around the back corner")
         }
     }
 

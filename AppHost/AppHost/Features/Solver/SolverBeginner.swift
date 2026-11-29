@@ -8,7 +8,7 @@ enum SolverBeginner {
         var f = start
         func add(_ s: SolverStage) {
             stages.append(s)
-            f = s.end
+            f = s.end.cube!
         }
         add(SolverBeginnerF2L.cross(f, base: base))
         add(SolverBeginnerF2L.corners(f, base: base))

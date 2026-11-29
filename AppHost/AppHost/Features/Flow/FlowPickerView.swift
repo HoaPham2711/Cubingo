@@ -108,11 +108,27 @@ private struct FlowPuzzleIcon: View {
 
     var body: some View {
         if puzzle == .pyramid {
-            Image(systemName: "triangle.fill")
-                .resizable()
-                .scaledToFit()
-                .foregroundStyle(LinearGradient(colors: [Color(hex: 0xFFD500), Color(hex: 0xFF7A00)],
-                                                startPoint: .top, endPoint: .bottom))
+            // Tam giác 9 ô bốn màu trên thân tối (như mặt khối Pyraminx).
+            Canvas { ctx, size in
+                let colors = [Color(hex: 0x2DBE60), Color(hex: 0xFFD500), Color(hex: 0xE53935), Color(hex: 0x1E88E5)]
+                let cells = ScanCellLayout.triangle.cells
+                let pts = cells.flatMap { $0 }
+                let minY = pts.map(\.y).min()!, maxY = pts.map(\.y).max()!
+                func p(_ q: CGPoint) -> CGPoint {
+                    CGPoint(x: q.x * size.width, y: (q.y - minY) / (maxY - minY) * size.height)
+                }
+                var body = Path()
+                body.addLines([p(CGPoint(x: 0.5, y: minY)), p(CGPoint(x: 0, y: maxY)), p(CGPoint(x: 1, y: maxY))])
+                body.closeSubpath()
+                ctx.fill(body, with: .color(Color(hex: 0x2B1D14)))
+                for (i, c) in cells.enumerated() {
+                    var t = Path()
+                    t.addLines(ScanCellLayout.scaled(c, 0.78).map(p))
+                    t.closeSubpath()
+                    ctx.fill(t, with: .color(colors[(i * 3 + i / 3) % colors.count]))
+                }
+            }
+            .aspectRatio(1 / (CGFloat(3).squareRoot() / 2), contentMode: .fit)
         } else {
             let n = puzzle.gridSize
             Grid(horizontalSpacing: 3, verticalSpacing: 3) {

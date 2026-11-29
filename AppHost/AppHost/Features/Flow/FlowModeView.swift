@@ -6,7 +6,7 @@ struct FlowModeView: View {
     let deps: FlowDependencies
     @State private var teachEstimate: Int?
 
-    private var solved: Bool { flow.cube?.isSolved ?? false }
+    private var solved: Bool { flow.state?.isSolved ?? false }
 
     var body: some View {
         ScrollView {
@@ -15,24 +15,28 @@ struct FlowModeView: View {
                     .scaledFont(size: 28, weight: .heavy, design: .rounded)
                     .foregroundColor(DSColor.textPrimary)
                 // Hình tĩnh (Canvas), không RealityView: màn chỉ bước đẩy lên trên phải là RealityView duy nhất.
-                if let cube = flow.cube, let palette = flow.palette {
-                    Cube3DIsoView(state: cube, palette: palette)
+                if let cube = flow.state, let palette = flow.palette {
+                    Cube3DIsoView(state: cube, palette: palette, style: flow.style)
                         .frame(maxWidth: .infinity)
                         .frame(height: 260)
                 }
                 if solved {
-                    Button("Scan another cube") { flow.startOver() }
+                    Button(flow.kind == .pyraminx ? String(localized: "Scan another puzzle") : String(localized: "Scan another cube")) {
+                        flow.startOver()
+                    }
                         .buttonStyle(StyleThickButton())
                 } else {
                     modeCard(title: String(localized: "Teach me"),
-                             subtitle: String(localized: "Learn the beginner method in 7 stages"),
+                             subtitle: flow.kind == .pyraminx ? String(localized: "Learn the beginner method in 4 stages")
+                                                         : String(localized: "Learn the beginner method in 7 stages"),
                              detail: teachEstimate.map { String(localized: "About \($0) moves") },
                              icon: "graduationcap.fill", selected: true) {
                         deps.prefs.lastMode = .teach
                         Task { await flow.startGuide(.teach, quickSolver: deps.quickSolver) }
                     }
                     modeCard(title: String(localized: "Just solve it"),
-                             subtitle: String(localized: "Shortest way, about 20 moves"),
+                             subtitle: flow.kind == .pyraminx ? String(localized: "Shortest way, about 10 moves")
+                                                         : String(localized: "Shortest way, about 20 moves"),
                              detail: nil, icon: "bolt.fill", selected: false) {
                         deps.prefs.lastMode = .quick
                         Task { await flow.startGuide(.quick, quickSolver: deps.quickSolver) }
@@ -74,8 +78,8 @@ struct FlowModeView: View {
             Button("OK", role: .cancel) {}
         }
         .task {
-            guard teachEstimate == nil, let cube = flow.cube, let palette = flow.palette, !cube.isSolved else { return }
-            teachEstimate = FlowMode.estimate(teach: SolverBeginner.solve(cube, base: palette.baseColor))
+            guard teachEstimate == nil, let cube = flow.state, let palette = flow.palette, !cube.isSolved else { return }
+            teachEstimate = FlowMode.estimate(teach: FlowModel.teachStages(cube, base: palette.baseColor))
         }
         .trackScreen("flow_mode")
     }

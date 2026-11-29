@@ -5,7 +5,34 @@ import QuartzCore
 /// ≤ 15 lần/giây. Simulator không có camera ⇒ phát lưới của `ScanPreviewSeed` (đi hết luồng, chụp ảnh UI).
 @MainActor
 final class ScanCamera: ObservableObject {
+    /// Màu mỗi ô theo kiểu nhận ra ở CHÍNH khung này (đèn, nhắc sáng, quét kiểm tra).
     @Published private(set) var samples: [CubeRGB] = []
+    /// Hai mẫu (giữa + viền) mỗi ô — màn quét gộp cả lần quét để quyết kiểu carbon.
+    @Published private(set) var cells: [ScanCellSample] = []
+    /// Tam giác mặt Pyraminx tìm được trong khung hình (toạ độ 0…1 của khung quét; `nil` ⇒ chưa thấy).
+    @Published private(set) var detected: [CGPoint]?
+    /// Khung ô đang lấy mẫu (đổi theo bước: Pyraminx mặt đáy hiện tam giác đỉnh chĩa xuống).
+    @Published private(set) var layout: ScanCellLayout
+
+    init(kind: PuzzleKind = .cube3) {
+        layout = ScanCellLayout.of(kind)
+        #if targetEnvironment(simulator)
+        seedFrame = ScanPreviewSeed.image(ScanProtocol.steps(for: kind)[0])
+        #endif
+    }
+
+    func setLayout(_ l: ScanCellLayout) {
+        guard l != layout else { return }
+        layout = l
+        let sink = sink
+        queue.async { sink?.layout = l }
+    }
+
+    private func publish(_ c: [ScanCellSample]) {
+        cells = c
+        let style = ScanStyle.detect(c)
+        samples = c.map(style.color)
+    }
     @Published private(set) var torchOn = false
     private var device: AVCaptureDevice?
     /// Hệ số cân bằng trắng của lần khoá đầu — khoá lại (quay về màn quét, Undo) dùng đúng hệ số này để mọi mặt cùng
@@ -21,7 +48,7 @@ final class ScanCamera: ObservableObject {
     private var configured = false
     #if targetEnvironment(simulator)
     private var seedTask: Task<Void, Never>?
-    private var seedFrame: [CubeRGB] = ScanPreviewSeed.image(ScanProtocol.cube3[0])
+    private var seedFrame: [CubeRGB]
     #endif
 
     /// Có lớp xem trước camera thật (device) hay không (Simulator: khung giả).
@@ -90,13 +117,15 @@ final class ScanCamera: ObservableObject {
 
     /// Bước quét hiện tại chờ — chỉ nguồn giả trên Simulator dùng (đổi ảnh sau 0,8 s như người xoay khối).
     func expect(_ step: ScanStep) {
+        setLayout(step.layout)
         #if targetEnvironment(simulator)
         expectFrame(ScanPreviewSeed.image(step))
         #endif
     }
 
     /// Quét kiểm tra một mặt (lưới theo thứ tự đọc của mặt).
-    func expect(_ face: CubeFace) {
+    func expect(_ face: PuzzleFace) {
+        setLayout(GuideCheckFlow.layout(face))
         #if targetEnvironment(simulator)
         expectFrame(ScanPreviewSeed.checkImage(face))
         #endif
@@ -131,8 +160,11 @@ final class ScanCamera: ObservableObject {
         let output = AVCaptureVideoDataOutput()
         output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
         output.alwaysDiscardsLateVideoFrames = true
-        let sink = ScanCameraSink { [weak self] s in
-            Task { @MainActor in self?.samples = s }
+        let sink = ScanCameraSink(layout: layout) { [weak self] s, tri in
+            Task { @MainActor in
+                self?.detected = tri
+                self?.publish(s)
+            }
         }
         self.sink = sink
         output.setSampleBufferDelegate(sink, queue: queue)
@@ -147,7 +179,7 @@ final class ScanCamera: ObservableObject {
         seedTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                self.samples = self.frozenFrame ?? self.seedFrame
+                self.publish((self.frozenFrame ?? self.seedFrame).map(ScanPreviewSeed.cell))
                 try? await Task.sleep(nanoseconds: 100_000_000)
             }
         }
@@ -157,10 +189,15 @@ final class ScanCamera: ObservableObject {
 
 /// Delegate trên queue camera: lấy mẫu, bỏ bớt khung để ≤ 15 lần/giây.
 final class ScanCameraSink: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
-    private let onSamples: ([CubeRGB]) -> Void
+    private let onSamples: ([ScanCellSample], [CGPoint]?) -> Void
+    /// Tam giác khung trước (pixel) — làm mượt, chỉ dùng trên queue camera.
+    private var lastTriangle: [CGPoint]?
+    /// Chỉ đọc/ghi trên queue camera.
+    var layout: ScanCellLayout
     private var last: CFTimeInterval = 0
 
-    init(onSamples: @escaping ([CubeRGB]) -> Void) {
+    init(layout: ScanCellLayout, onSamples: @escaping ([ScanCellSample], [CGPoint]?) -> Void) {
+        self.layout = layout
         self.onSamples = onSamples
     }
 
@@ -169,6 +206,9 @@ final class ScanCameraSink: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
         let now = CACurrentMediaTime()
         guard now - last >= 1.0 / 15, let pb = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         last = now
-        onSamples(ScanSampler.sample(pb, n: 3))
+        let (cells, tri) = ScanSampler.sampleDetecting(pb, layout: layout, previous: lastTriangle)
+        lastTriangle = tri
+        let f = ScanSampler.frameRect(in: CGSize(width: CVPixelBufferGetWidth(pb), height: CVPixelBufferGetHeight(pb)))
+        onSamples(cells, tri?.map { CGPoint(x: ($0.x - f.minX) / f.width, y: ($0.y - f.minY) / f.height) })
     }
 }

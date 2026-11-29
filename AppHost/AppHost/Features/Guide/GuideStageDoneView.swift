@@ -24,7 +24,7 @@ struct GuideStageDoneView: View {
                 .foregroundColor(DSColor.textSecondary)
                 .multilineTextAlignment(.center)
             if let onCheck {
-                Button("Check my cube", action: onCheck)
+                Button(kind.rawValue > 100 ? String(localized: "Check my puzzle") : String(localized: "Check my cube"), action: onCheck)
                     .buttonStyle(StyleThickButton())
             }
             Button("Skip check", action: onSkip)

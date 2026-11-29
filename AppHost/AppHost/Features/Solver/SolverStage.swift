@@ -1,8 +1,15 @@
 import Foundation
 
-/// Bảy chặng của Teach me (3×3), theo thứ tự.
+/// Chặng của Teach me: bảy chặng 3×3 (1…7), bốn chặng Pyraminx (101…104).
 enum SolverStageKind: Int, CaseIterable {
     case cross = 1, corners, middle, topCross, topFace, topCorners, topEdges
+    case pyraTips = 101, pyraCenters, pyraFirstLayer, pyraLastLayer
+
+    static let cube3Stages: [SolverStageKind] = [.cross, .corners, .middle, .topCross, .topFace, .topCorners, .topEdges]
+    static let pyraStages: [SolverStageKind] = [.pyraTips, .pyraCenters, .pyraFirstLayer, .pyraLastLayer]
+
+    /// Số thứ tự hiện cho người dùng (1…).
+    var number: Int { rawValue > 100 ? rawValue - 100 : rawValue }
 }
 
 /// Lý do của một nhóm bước (hiện dưới câu hướng dẫn). Màu `edge` là màu BÊN của cạnh (không phải màu nền).
@@ -19,22 +26,30 @@ enum SolverReason: Equatable {
     case placeTopCorners
     case placeTopEdges
     case alignTop
+    // Pyraminx.
+    case pyraHold(bottom: CubeColor, front: CubeColor)
+    case pyraTip(CubeColor, CubeColor, CubeColor)
+    case pyraCenter(CubeColor, CubeColor, CubeColor)
+    case pyraBottomEdge(CubeColor, CubeColor)
+    case pyraLastEdges
 }
 
 /// Một bước chỉ cho người dùng. `reason` chỉ ở bước đầu một nhóm; mọi bước xoay cả khối mang `.hold` của hướng cầm
 /// SAU bước đó. `algorithm` đánh dấu mọi bước thuộc một công thức có tên.
 struct SolverStep: Equatable {
-    let move: CubeMove
+    let move: PuzzleMove
     let reason: SolverReason?
     let algorithm: SolverAlgorithm?
+    /// Công thức có tên của Pyraminx (3×3 dùng `algorithm`).
+    var pyraAlgorithm: PyraAlgorithm? = nil
 }
 
 struct SolverStage: Equatable {
     let kind: SolverStageKind
     let steps: [SolverStep]
-    let start: CubeFacelets
+    let start: PuzzleState
 
-    var end: CubeFacelets { start.applying(steps.map(\.move)) }
+    var end: PuzzleState { start.applying(steps.map(\.move)) }
 }
 
 /// Dựng các bước của một chặng trên trạng thái đang đi (dùng chung cho mọi chặng của Teach me).
@@ -50,7 +65,7 @@ struct SolverStageBuilder {
         state = start
     }
 
-    var stage: SolverStage { SolverStage(kind: kind, steps: steps, start: start) }
+    var stage: SolverStage { SolverStage(kind: kind, steps: steps, start: .cube(start)) }
 
     /// Một nhóm bước: `reason` gắn vào bước mặt đầu tiên; bước xoay cả khối luôn mang `.hold` của hướng sau nó.
     mutating func group(_ moves: [CubeMove], reason: SolverReason?, algorithm: SolverAlgorithm? = nil) {
@@ -59,9 +74,9 @@ struct SolverStageBuilder {
             state = state.applying(m)
             if m.isRotation {
                 let h = SolverHold.hold(of: state)
-                steps.append(SolverStep(move: m, reason: .hold(top: h.top, front: h.front), algorithm: nil))
+                steps.append(SolverStep(move: .cube(m), reason: .hold(top: h.top, front: h.front), algorithm: nil))
             } else {
-                steps.append(SolverStep(move: m, reason: pending, algorithm: algorithm))
+                steps.append(SolverStep(move: .cube(m), reason: pending, algorithm: algorithm))
                 pending = nil
             }
         }
