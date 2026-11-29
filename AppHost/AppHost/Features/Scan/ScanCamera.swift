@@ -96,7 +96,7 @@ final class ScanCamera: ObservableObject {
     }
 
     /// Quét kiểm tra một mặt (lưới theo thứ tự đọc của mặt).
-    func expect(_ face: CubeFace) {
+    func expect(_ face: PuzzleFace) {
         #if targetEnvironment(simulator)
         expectFrame(ScanPreviewSeed.checkImage(face))
         #endif

@@ -21,7 +21,7 @@ struct GuideView: View {
     /// Tăng khi Pause ⇒ khối dừng quay ngay.
     @State private var stopToken = 0
 
-    private var top: CubeColor { SolverPieces.opposite(of: session.base, in: session.state) }
+    private var top: CubeColor { GuideText.topColor(base: session.base, state: session.state) }
 
     var body: some View {
         Group {
@@ -145,7 +145,7 @@ struct GuideView: View {
             EmptyView()
         case .step:
             if let chip = holdChip {
-                GuideHoldChip(top: chip.top, front: chip.front, palette: palette)
+                GuideHoldChip(hold: chip, palette: palette)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             if let step = session.currentStep {
@@ -230,8 +230,8 @@ struct GuideView: View {
     // MARK: - Chữ
 
     /// Chip hiện ở bước đầu mỗi chặng (và luôn ở bước đầu Just solve it) và ở mọi bước xoay cả khối.
-    private var holdChip: (top: CubeColor, front: CubeColor)? {
-        if case let .hold(t, f)? = session.currentStep?.reason { return (t, f) }
+    private var holdChip: PuzzleHold? {
+        if case let .hold(t, f)? = session.currentStep?.reason { return .cube(top: t, front: f) }
         return session.stepIndex == 0 ? session.hold : nil
     }
 

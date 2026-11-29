@@ -16,8 +16,8 @@ final class GuideSession: ObservableObject {
     private(set) var stages: [SolverStage]
     @Published private(set) var stageIndex = 0
     @Published private(set) var stepIndex = 0
-    @Published private(set) var state: CubeFacelets
-    @Published private(set) var animation: Cube3DAnimation?
+    @Published private(set) var state: PuzzleState
+    @Published private(set) var animation: PuzzleAnimation?
     @Published private(set) var phase: GuidePhase = .step
     @Published private(set) var movesDone = 0
 
@@ -39,7 +39,13 @@ final class GuideSession: ObservableObject {
     var currentStage: SolverStage { stages[stageIndex] }
     var stepCount: Int { currentStage.steps.count }
     var currentStep: SolverStep? { phase == .step && stepIndex < stepCount ? currentStage.steps[stepIndex] : nil }
-    var hold: (top: CubeColor, front: CubeColor) { SolverHold.hold(of: state) }
+    var hold: PuzzleHold {
+        switch state {
+        case .cube(let f):
+            let h = SolverHold.hold(of: f)
+            return .cube(top: h.top, front: h.front)
+        }
+    }
     var elapsed: TimeInterval { clock().timeIntervalSince(startedAt) }
 
     /// Số chặng có bước (thanh tiến độ Teach me).
@@ -79,7 +85,7 @@ final class GuideSession: ObservableObject {
 
     /// Phát lại bước vừa làm (không đổi trạng thái).
     func replay() {
-        let move: CubeMove?
+        let move: PuzzleMove?
         if stepIndex > 0 {
             move = currentStage.steps[stepIndex - 1].move
         } else if let prev = previousNonEmpty(before: stageIndex) {
@@ -138,8 +144,8 @@ final class GuideSession: ObservableObject {
         stages.indices.last { $0 < i && !stages[$0].steps.isEmpty }
     }
 
-    private func play(_ move: CubeMove, reverse: Bool) {
+    private func play(_ move: PuzzleMove, reverse: Bool) {
         token += 1
-        animation = Cube3DAnimation(move: move, reverse: reverse, token: token)
+        animation = PuzzleAnimation(move: move, reverse: reverse, token: token)
     }
 }

@@ -2,9 +2,9 @@ import Foundation
 
 /// Kết quả kiểm tra khối ở màn review.
 enum ScanReviewOutcome: Equatable {
-    case ok(CubeFacelets)
+    case ok(PuzzleState)
     /// Đi từ quét, đếm màu đúng mà còn lỗi, và đúng MỘT cách xoay lại mặt U/D làm khối hợp lệ ⇒ tự sửa, không hỏi.
-    case autoFixed(CubeFacelets)
+    case autoFixed(PuzzleState)
     case issue(CubeIssue)
     case incomplete(missing: Int)
     case ambiguousCenters
@@ -97,13 +97,13 @@ final class ScanReviewModel: ObservableObject {
         guard let found = CubeValidation.firstIssue(f, confidence: confidence) else {
             issue = nil
             suspects = []
-            return .ok(f)
+            return .ok(.cube(f))
         }
         if !isManual, !Self.isColorCount(found), let fixed = CubeValidation.repairScanOrientation(f) {
             facelets = fixed.stickers.map { Optional($0) }
             issue = nil
             suspects = []
-            return .autoFixed(fixed)
+            return .autoFixed(.cube(fixed))
         }
         issue = found
         switch found {

@@ -3,6 +3,12 @@ import Foundation
 /// Mọi chữ của màn chỉ bước. Màu luôn là THAM SỐ (tên đo từ khối thật qua `CubePalette`), không nối chuỗi.
 enum GuideText {
     /// Câu của một bước, nhìn từ phía trước (spec 5.6).
+    static func sentence(_ m: PuzzleMove) -> String {
+        switch m {
+        case .cube(let c): return sentence(c)
+        }
+    }
+
     static func sentence(_ m: CubeMove) -> String {
         switch (m.axis, m.turns) {
         case (.face(.r), 1): return String(localized: "Turn the right side up")
@@ -63,6 +69,19 @@ enum GuideText {
         case .topFace: return String(localized: "Turn the whole top \(top)")
         case .topCorners: return String(localized: "Move the top corners to their right spots")
         case .topEdges: return String(localized: "Move the last edges into place to finish the cube")
+        }
+    }
+
+    /// Màu "đỉnh" của chữ chặng: 3×3 = tâm đối diện màu nền.
+    static func topColor(base: CubeColor, state: PuzzleState) -> CubeColor {
+        switch state {
+        case .cube(let f): return SolverPieces.opposite(of: base, in: f)
+        }
+    }
+
+    static func hold(_ h: PuzzleHold, palette: CubePalette) -> String {
+        switch h {
+        case let .cube(top, front): return hold(top: palette.name(top), front: palette.name(front))
         }
     }
 

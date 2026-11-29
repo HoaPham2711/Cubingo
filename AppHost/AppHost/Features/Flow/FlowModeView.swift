@@ -6,7 +6,7 @@ struct FlowModeView: View {
     let deps: FlowDependencies
     @State private var teachEstimate: Int?
 
-    private var solved: Bool { flow.cube?.isSolved ?? false }
+    private var solved: Bool { flow.state?.isSolved ?? false }
 
     var body: some View {
         ScrollView {
@@ -15,7 +15,7 @@ struct FlowModeView: View {
                     .scaledFont(size: 28, weight: .heavy, design: .rounded)
                     .foregroundColor(DSColor.textPrimary)
                 // Hình tĩnh (Canvas), không RealityView: màn chỉ bước đẩy lên trên phải là RealityView duy nhất.
-                if let cube = flow.cube, let palette = flow.palette {
+                if let cube = flow.state, let palette = flow.palette {
                     Cube3DIsoView(state: cube, palette: palette)
                         .frame(maxWidth: .infinity)
                         .frame(height: 260)
@@ -74,8 +74,8 @@ struct FlowModeView: View {
             Button("OK", role: .cancel) {}
         }
         .task {
-            guard teachEstimate == nil, let cube = flow.cube, let palette = flow.palette, !cube.isSolved else { return }
-            teachEstimate = FlowMode.estimate(teach: SolverBeginner.solve(cube, base: palette.baseColor))
+            guard teachEstimate == nil, let cube = flow.state, let palette = flow.palette, !cube.isSolved else { return }
+            teachEstimate = FlowMode.estimate(teach: FlowModel.teachStages(cube, base: palette.baseColor))
         }
         .trackScreen("flow_mode")
     }

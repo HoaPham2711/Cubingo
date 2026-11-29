@@ -34,7 +34,7 @@ struct ScanView: View {
     @State private var poseToken = 0
     @State private var effect: Cube3DEffect?
     /// Mặt đã quét đang được quay ra cho người dùng thấy (bấm ✓ trùng mặt đó).
-    @State private var peek: CubeFace?
+    @State private var peek: PuzzleFace?
 
     static let replaySeconds: UInt64 = 2_500_000_000
 
@@ -109,7 +109,7 @@ struct ScanView: View {
 
     private var cubePanel: some View {
         VStack(spacing: 8) {
-            Cube3DView(state: .solved(n: 3), palette: .manualDefault, animation: nil, speed: deps.prefs.speed,
+            Cube3DView(state: PuzzleKind.cube3.solved, palette: .manualDefault, animation: nil, speed: deps.prefs.speed,
                        highlight: nil, pose: pose, paint: model.paint, glow: peek ?? model.glowFace, effect: effect,
                        accessibilityText: ScanText.accessibility(step: model.step, captured: model.capturedCount,
                                                                  awaitingTurn: model.awaitingTurn))

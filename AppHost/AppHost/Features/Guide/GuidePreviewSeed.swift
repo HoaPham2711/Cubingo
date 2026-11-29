@@ -36,8 +36,9 @@ enum GuidePreviewSeed {
     static func finishedQuick() -> GuideSession {
         let moves = CubeMove.parse("R U R' F2 L D' B U2 R' F")!
         let start = CubeFacelets.solved(n: 3).applying(moves.reversed().map(\.inverse))
-        let steps = moves.map { SolverStep(move: $0, reason: nil, algorithm: nil) }
-        let s = GuideSession(mode: .quick, stages: [SolverStage(kind: .cross, steps: steps, start: start)], base: base)
+        let steps = moves.map { SolverStep(move: .cube($0), reason: nil, algorithm: nil) }
+        let s = GuideSession(mode: .quick, stages: [SolverStage(kind: .cross, steps: steps, start: .cube(start))],
+                             base: base)
         while s.phase != .finished { s.next() }
         return s
     }

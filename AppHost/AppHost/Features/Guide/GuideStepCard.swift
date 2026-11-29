@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Thẻ một bước: ký hiệu to (ẩn khi tắt trong Settings) + câu hướng dẫn + (Teach me) lý do và tên công thức.
 struct GuideStepCard: View {
-    let move: CubeMove
+    let move: PuzzleMove
     let showNotation: Bool
     let reason: String?
     let algorithm: SolverAlgorithm?

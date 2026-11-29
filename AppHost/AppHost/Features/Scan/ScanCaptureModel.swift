@@ -7,7 +7,7 @@ enum ScanCaptureOutcome: Equatable {
     /// Đã nhận mặt, sang bước sau.
     case accepted
     /// Tâm trùng một mặt đã quét ⇒ không nhận.
-    case duplicate(CubeFace)
+    case duplicate(PuzzleFace)
     /// Đủ 6 mặt ⇒ kết quả phân nhóm.
     case finished(ScanResult)
 }
@@ -116,11 +116,11 @@ final class ScanCaptureModel: ObservableObject {
     }
 
     /// Hướng khối lúc chụp mặt `face` (quay khối cho thấy một mặt đã quét).
-    func orientation(of face: CubeFace) -> simd_quatf {
+    func orientation(of face: PuzzleFace) -> simd_quatf {
         (steps.first { $0.face == face } ?? steps[0]).orientation
     }
 
-    var glowFace: CubeFace? { stepIndex < steps.count ? step.face : nil }
+    var glowFace: PuzzleFace? { stepIndex < steps.count ? step.face : nil }
 
     /// Hướng khối của bước hiện tại (đủ 6 ⇒ giữ bước cuối).
     var pose: simd_quatf { step.orientation }

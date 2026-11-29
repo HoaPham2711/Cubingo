@@ -51,11 +51,11 @@ final class SolverBeginnerTests: XCTestCase {
             for i in stride(from: chunk, to: states.count, by: chunks) {
                 let start = states[i].facelets(centers: cubeStandardCenters)
                 let s4 = SolverBeginnerLastLayer.topCross(start)
-                let s5 = SolverBeginnerLastLayer.topFace(s4.end)
-                let s6 = SolverBeginnerLastLayer.topCorners(s5.end)
-                let s7 = SolverBeginnerLastLayer.topEdges(s6.end)
+                let s5 = SolverBeginnerLastLayer.topFace(s4.endCube)
+                let s6 = SolverBeginnerLastLayer.topCorners(s5.endCube)
+                let s7 = SolverBeginnerLastLayer.topEdges(s6.endCube)
                 for (k, s) in [s4, s5, s6, s7].enumerated() { localLongest[k] = max(localLongest[k], s.steps.count) }
-                if !s7.end.isSolved, localFail.count < 3 { localFail.append("trạng thái \(i)") }
+                if !s7.endCube.isSolved, localFail.count < 3 { localFail.append("trạng thái \(i)") }
             }
             lock.lock()
             failures += localFail
@@ -72,7 +72,7 @@ final class SolverBeginnerTests: XCTestCase {
             let start = CubeRandom.state(using: &rng).facelets(centers: cubeStandardCenters)
             let stages = SolverBeginner.solve(start, base: start.center(.u))
             XCTAssertEqual(stages.map(\.kind), SolverStageKind.allCases)
-            XCTAssertTrue(start.applying(stages.flatMap { $0.steps.map(\.move) }).isSolved, "trạng thái \(i)")
+            XCTAssertTrue(start.applying(stages.flatMap { $0.steps.map(\.move) } as [PuzzleMove]).isSolved, "trạng thái \(i)")
             for k in 1..<7 { XCTAssertEqual(stages[k].start, stages[k - 1].end) }
             XCTAssertLessThanOrEqual(stages.reduce(0) { $0 + $1.steps.count }, 300, "trạng thái \(i)")
         }
@@ -126,6 +126,6 @@ final class SolverBeginnerTests: XCTestCase {
         let reasons = stages.flatMap { $0.steps.compactMap(\.reason) }
         XCTAssertTrue(reasons.contains(.makeTopCross) || stages[3].steps.isEmpty)
         XCTAssertTrue(reasons.contains(.orientTopCorners) || stages[4].steps.isEmpty)
-        XCTAssertTrue(stages[4].steps.allSatisfy { $0.move.isRotation || $0.move.face == .u || $0.algorithm == .sune })
+        XCTAssertTrue(stages[4].steps.allSatisfy { $0.move.isRotation || $0.move.cube?.face == .u || $0.algorithm == .sune })
     }
 }

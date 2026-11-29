@@ -3,30 +3,22 @@ import simd
 import SwiftUI
 import UIKit
 
-/// Yêu cầu phát hoạt ảnh một bước. `token` đổi ⇒ chạy (lại) — Replay phát cùng bước với token mới.
-struct Cube3DAnimation: Equatable {
-    let move: CubeMove
-    /// `true` ⇒ phát bước NGƯỢC (Back): khối đi từ `state.applying(move)` về `state`.
-    let reverse: Bool
-    let token: Int
-}
-
 /// Khối 3D bằng RealityKit (`RealityView`, camera ảo). Chỉ MỘT `Cube3DView` được sống trong một navigation stack:
 /// `RealityView` thứ hai bị che (màn trước vẫn giữ trong stack) làm view trên cùng không vẽ. Luôn dừng ở `state`; có `animation` mới ⇒ dựng trạng thái
 /// trước bước rồi quay lớp tới `state`. Góc nhìn chuẩn lệch 35° sang R, nâng 30° (thấy U, F, R); kéo để xoay xem,
 /// thả ra tự về.
 struct Cube3DView: View {
-    let state: CubeFacelets
+    let state: PuzzleState
     let palette: CubePalette
-    let animation: Cube3DAnimation?
+    let animation: PuzzleAnimation?
     let speed: PrefsSpeed
-    let highlight: CubeMove?
+    let highlight: PuzzleMove?
     /// Tư thế cả khối (màn quét / quét kiểm tra); `nil` = góc nhìn chuẩn.
     let pose: Cube3DPose?
     /// Màu thô cho từng ô (đè bảng màu).
     let paint: Cube3DPaint?
     /// Mặt có viền phát sáng (khung khối).
-    let glow: CubeFace?
+    let glow: PuzzleFace?
     let effect: Cube3DEffect?
     /// Ô đánh dấu đỏ liên tục (ô lệch khi kiểm tra).
     let marked: Set<Int>
@@ -35,8 +27,8 @@ struct Cube3DView: View {
     let stopToken: Int
     let onAnimationEnd: () -> Void
 
-    init(state: CubeFacelets, palette: CubePalette, animation: Cube3DAnimation?, speed: PrefsSpeed,
-         highlight: CubeMove?, pose: Cube3DPose? = nil, paint: Cube3DPaint? = nil, glow: CubeFace? = nil,
+    init(state: PuzzleState, palette: CubePalette, animation: PuzzleAnimation?, speed: PrefsSpeed,
+         highlight: PuzzleMove?, pose: Cube3DPose? = nil, paint: Cube3DPaint? = nil, glow: PuzzleFace? = nil,
          effect: Cube3DEffect? = nil, marked: Set<Int> = [], accessibilityText: String? = nil, stopToken: Int = 0,
          onAnimationEnd: @escaping () -> Void = {}) {
         self.state = state
@@ -171,9 +163,18 @@ final class Cube3DController {
         content.add(world)
     }
 
-    func update(state: CubeFacelets, palette: CubePalette, animation: Cube3DAnimation?, speed: PrefsSpeed,
-                highlight: CubeMove?, paint: Cube3DPaint? = nil, glow: CubeFace? = nil, marked: Set<Int> = [],
+    func update(state: PuzzleState, palette: CubePalette, animation: PuzzleAnimation?, speed: PrefsSpeed,
+                highlight: PuzzleMove?, paint: Cube3DPaint? = nil, glow: PuzzleFace? = nil, marked: Set<Int> = [],
                 onEnd: @escaping () -> Void) {
+        updateCube(state: state.cube!, palette: palette,
+                   animation: animation.map { (move: $0.move.cube!, reverse: $0.reverse, token: $0.token) },
+                   speed: speed, highlight: highlight?.cube, paint: paint, glow: glow?.cube, marked: marked, onEnd: onEnd)
+    }
+
+    private func updateCube(state: CubeFacelets, palette: CubePalette,
+                            animation: (move: CubeMove, reverse: Bool, token: Int)?, speed: PrefsSpeed,
+                            highlight: CubeMove?, paint: Cube3DPaint?, glow: CubeFace?, marked: Set<Int>,
+                            onEnd: @escaping () -> Void) {
         if cubieEntities.isEmpty || scene?.n != state.n { build(n: state.n) }
         self.paint = paint
         self.marked = marked
@@ -217,7 +218,11 @@ final class Cube3DController {
     var currentOrientation: simd_quatf { cubeRoot.orientation }
 
     /// `token` mới khi đang quay ⇒ bỏ phần còn lại, hiện ngay `state` (không gọi onEnd).
-    func finish(token: Int, state: CubeFacelets, palette: CubePalette, highlight: CubeMove?) {
+    func finish(token: Int, state: PuzzleState, palette: CubePalette, highlight: PuzzleMove?) {
+        finishCube(token: token, state: state.cube!, palette: palette, highlight: highlight?.cube)
+    }
+
+    private func finishCube(token: Int, state: CubeFacelets, palette: CubePalette, highlight: CubeMove?) {
         guard token != lastStopToken else { return }
         let first = lastStopToken == nil
         lastStopToken = token

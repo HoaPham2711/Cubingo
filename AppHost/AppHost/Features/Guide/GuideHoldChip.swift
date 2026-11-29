@@ -2,17 +2,22 @@ import SwiftUI
 
 /// Chip "Hold: … on top, … facing you" với hai chấm màu thật của khối.
 struct GuideHoldChip: View {
-    let top: CubeColor
-    let front: CubeColor
+    let hold: PuzzleHold
     let palette: CubePalette
+
+    private var colors: (CubeColor, CubeColor) {
+        switch hold {
+        case let .cube(top, front): return (top, front)
+        }
+    }
 
     var body: some View {
         HStack(spacing: 10) {
             HStack(spacing: 4) {
-                dot(top)
-                dot(front)
+                dot(colors.0)
+                dot(colors.1)
             }
-            Text(GuideText.hold(top: palette.name(top), front: palette.name(front)))
+            Text(GuideText.hold(hold, palette: palette))
                 .scaledFont(size: 15, weight: .bold, design: .rounded)
                 .foregroundColor(DSColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)

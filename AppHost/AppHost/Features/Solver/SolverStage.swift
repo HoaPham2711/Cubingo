@@ -24,7 +24,7 @@ enum SolverReason: Equatable {
 /// Một bước chỉ cho người dùng. `reason` chỉ ở bước đầu một nhóm; mọi bước xoay cả khối mang `.hold` của hướng cầm
 /// SAU bước đó. `algorithm` đánh dấu mọi bước thuộc một công thức có tên.
 struct SolverStep: Equatable {
-    let move: CubeMove
+    let move: PuzzleMove
     let reason: SolverReason?
     let algorithm: SolverAlgorithm?
 }
@@ -32,9 +32,9 @@ struct SolverStep: Equatable {
 struct SolverStage: Equatable {
     let kind: SolverStageKind
     let steps: [SolverStep]
-    let start: CubeFacelets
+    let start: PuzzleState
 
-    var end: CubeFacelets { start.applying(steps.map(\.move)) }
+    var end: PuzzleState { start.applying(steps.map(\.move)) }
 }
 
 /// Dựng các bước của một chặng trên trạng thái đang đi (dùng chung cho mọi chặng của Teach me).
@@ -50,7 +50,7 @@ struct SolverStageBuilder {
         state = start
     }
 
-    var stage: SolverStage { SolverStage(kind: kind, steps: steps, start: start) }
+    var stage: SolverStage { SolverStage(kind: kind, steps: steps, start: .cube(start)) }
 
     /// Một nhóm bước: `reason` gắn vào bước mặt đầu tiên; bước xoay cả khối luôn mang `.hold` của hướng sau nó.
     mutating func group(_ moves: [CubeMove], reason: SolverReason?, algorithm: SolverAlgorithm? = nil) {
@@ -59,9 +59,9 @@ struct SolverStageBuilder {
             state = state.applying(m)
             if m.isRotation {
                 let h = SolverHold.hold(of: state)
-                steps.append(SolverStep(move: m, reason: .hold(top: h.top, front: h.front), algorithm: nil))
+                steps.append(SolverStep(move: .cube(m), reason: .hold(top: h.top, front: h.front), algorithm: nil))
             } else {
-                steps.append(SolverStep(move: m, reason: pending, algorithm: algorithm))
+                steps.append(SolverStep(move: .cube(m), reason: pending, algorithm: algorithm))
                 pending = nil
             }
         }

@@ -89,7 +89,7 @@ enum AppPreviewSeed {
             flow.didScan(ScanPreviewSeed.scanResultWithMistake)
         case .mode, .guide, .guideStageDone, .guideCheck, .done:
             flow.choose(.cube3)
-            flow.didReview(ScanPreviewSeed.state, palette: .manualDefault)
+            flow.didReview(.cube(ScanPreviewSeed.state), palette: .manualDefault)
             // Route `mode` chụp màn chọn cách giải ⇒ không tự vào màn giải.
             _ = flow.consumeAutoStart()
             switch AppPreview.current {

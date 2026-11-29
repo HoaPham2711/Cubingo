@@ -53,8 +53,8 @@ final class ReviewFixTests: XCTestCase {
         let f = scrambled(3)
         let g = grids(f)
         let spec = GuideCheck.spec(.cross)
-        XCTAssertFalse(GuideCheckFlow.isRequestedSide(g[.f]!, palette: .manualDefault, white: nil, spec: spec, expected: f))
-        XCTAssertTrue(GuideCheckFlow.isRequestedSide(g[.d]!, palette: .manualDefault, white: nil, spec: spec, expected: f))
+        XCTAssertFalse(GuideCheckFlow.isRequestedSide(g[.f]!, palette: .manualDefault, white: nil, spec: spec, expected: .cube(f)))
+        XCTAssertTrue(GuideCheckFlow.isRequestedSide(g[.d]!, palette: .manualDefault, white: nil, spec: spec, expected: .cube(f)))
     }
 
     // #4 Quét kiểm tra dưới đèn vàng ấm phải cân trắng như lần quét đầu.
@@ -66,11 +66,11 @@ final class ReviewFixTests: XCTestCase {
         let scan = ScanClusterer.cluster(samples, n: 3)
         XCTAssertNotNil(scan.whiteReference)
         let stages = SolverBeginner.solve(start, base: scan.palette.baseColor)
-        let afterTopFace = stages[4].end
+        let afterTopFace = stages[4].endCube
         let check = Array(ScanFixtures.samples(for: afterTopFace, palette: .manualDefault, tint: warm, noise: 0.03,
                                                seed: 5)[(CubeFace.u.rawValue * 9)..<(CubeFace.u.rawValue * 9 + 9)])
         XCTAssertEqual(GuideCheckFlow.outcome(samples: check, palette: scan.palette, white: scan.whiteReference,
-                                              spec: GuideCheck.spec(.topFace), expected: afterTopFace), .match)
+                                              spec: GuideCheck.spec(.topFace), expected: .cube(afterTopFace)), .match)
     }
 
     // #5 Bấm Next khi hoạt ảnh trước chưa xong ⇒ khối 3D cuối cùng vẫn là trạng thái mới nhất.
@@ -79,10 +79,10 @@ final class ReviewFixTests: XCTestCase {
         let c = Cube3DController()
         let s1 = CubeFacelets.solved(n: 3).applying(CubeMove.parse("U2")!)
         let s2 = s1.applying(CubeMove.parse("R")!)
-        c.update(state: s1, palette: .manualDefault, animation: Cube3DAnimation(move: CubeMove.parse("U2")![0],
+        c.update(state: .cube(s1), palette: .manualDefault, animation: PuzzleAnimation(move: CubeMove.parse("U2")![0],
                  reverse: false, token: 1), speed: .fast, highlight: nil, onEnd: {})
         try await Task.sleep(nanoseconds: 50_000_000)
-        c.update(state: s2, palette: .manualDefault, animation: Cube3DAnimation(move: CubeMove.parse("R")![0],
+        c.update(state: .cube(s2), palette: .manualDefault, animation: PuzzleAnimation(move: CubeMove.parse("R")![0],
                  reverse: false, token: 2), speed: .fast, highlight: nil, onEnd: {})
         try await Task.sleep(nanoseconds: 900_000_000)
         XCTAssertEqual(c.displayedFacelets, s2)

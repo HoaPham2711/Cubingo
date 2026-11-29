@@ -15,7 +15,7 @@ final class ScanOrientationTests: XCTestCase {
         XCTAssertEqual(s[4].image, [2, 5, 8, 1, 4, 7, 0, 3, 6])
         // Lật thêm 180°: R ở dưới, L ở trên, B bên trái.
         XCTAssertEqual(s[5].image, [33, 30, 27, 34, 31, 28, 35, 32, 29])
-        for st in s { XCTAssertEqual(ScanOrientation.frontFace(st.orientation), st.face) }
+        for st in s { XCTAssertEqual(ScanOrientation.frontFace(st.orientation), st.face.cube) }
     }
 
     func testKiemTraTrongManGiai() {

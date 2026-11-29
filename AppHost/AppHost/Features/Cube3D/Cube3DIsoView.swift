@@ -3,10 +3,16 @@ import SwiftUI
 /// Hình khối tĩnh (isometric, thấy U, F, R) vẽ bằng `Canvas` — cho màn không cần hoạt ảnh. Không dùng RealityKit: chỉ
 /// được có MỘT `RealityView` sống trong navigation stack (xem `Cube3DView`).
 struct Cube3DIsoView: View {
-    let state: CubeFacelets
+    let state: PuzzleState
     let palette: CubePalette
 
     var body: some View {
+        switch state {
+        case .cube(let cube): cubeBody(cube)
+        }
+    }
+
+    private func cubeBody(_ state: CubeFacelets) -> some View {
         Canvas { ctx, size in
             let n = Double(state.n)
             let c30 = cos(Double.pi / 6), s30 = 0.5

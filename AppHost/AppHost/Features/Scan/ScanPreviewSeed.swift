@@ -37,9 +37,9 @@ enum ScanPreviewSeed {
     static var preset: Preset?
 
     /// Ảnh camera khi quét kiểm tra mặt `face` trong màn giải (cùng phép chiếu với `GuideCheckFlow`).
-    static func checkImage(_ face: CubeFace) -> [CubeRGB] {
+    static func checkImage(_ face: PuzzleFace) -> [CubeRGB] {
         let s = samples54
-        return ScanOrientation.imageIndices(GuideCheckFlow.orientation(face)).map { s[$0] }
+        return GuideCheckFlow.imageIndices(face).map { s[$0] }
     }
 
     /// Đã chụp 2 mặt, đang nhận màu mặt 3 (`midScan`) / đã chụp 3 mặt, đang chờ xoay (`turning`).
@@ -61,12 +61,12 @@ enum ScanPreviewSeed {
     /// Như `scanResult` nhưng một ô bị đọc sai màu (route `review` có thông báo lỗi để chụp).
     static var scanResultWithMistake: ScanResult {
         let r = scanResult
-        var f = r.facelets
+        var f = r.facelets.cube!
         let i = (0..<54).first { $0 % 9 != 4 && f.stickers[$0] != f.stickers[CubeFace.u.rawValue * 9 + 4] }!
         f.stickers[i] = f.center(.u)
         var conf = r.confidence
         conf[i] = 1
-        return ScanResult(facelets: f, palette: r.palette, confidence: conf, ambiguousCenters: nil)
+        return ScanResult(facelets: .cube(f), palette: r.palette, confidence: conf, ambiguousCenters: nil)
     }
 }
 #endif

@@ -115,10 +115,10 @@ final class Cube3DPoseTests: XCTestCase {
         let m = CubeMove(.face(.d), 2)
         let target = CubeFacelets.solved(n: 3).applying(m)
         var ended = 0
-        c.update(state: target, palette: .manualDefault, animation: Cube3DAnimation(move: m, reverse: false, token: 1),
+        c.update(state: .cube(target), palette: .manualDefault, animation: PuzzleAnimation(move: m, reverse: false, token: 1),
                  speed: .slow, highlight: nil, onEnd: { ended += 1 })
         XCTAssertNotEqual(c.displayedFacelets, target)
-        c.finish(token: 1, state: target, palette: .manualDefault, highlight: nil)
+        c.finish(token: 1, state: .cube(target), palette: .manualDefault, highlight: nil)
         XCTAssertEqual(c.displayedFacelets, target)
         XCTAssertFalse(c.isAnimating)
         XCTAssertEqual(ended, 0)

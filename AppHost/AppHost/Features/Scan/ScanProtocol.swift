@@ -3,7 +3,7 @@ import simd
 /// Một bước quét: mặt nó chụp, động tác phải làm TRƯỚC khi chụp, hướng khối lúc chụp, và chỉ số facelet của từng ô
 /// ảnh (`image[k]` = facelet của ô ảnh thứ k).
 struct ScanStep: Equatable {
-    let face: CubeFace
+    let face: PuzzleFace
     let turn: ScanTurn
     let orientation: simd_quatf
     let image: [Int]
@@ -18,7 +18,7 @@ enum ScanProtocol {
         var q = ScanOrientation.rotation(.none)
         return plan.map { face, turn in
             q = simd_normalize(ScanOrientation.rotation(turn) * q)
-            return ScanStep(face: face, turn: turn, orientation: q, image: ScanOrientation.imageIndices(q))
+            return ScanStep(face: .cube(face), turn: turn, orientation: q, image: ScanOrientation.imageIndices(q))
         }
     }()
 

@@ -2,7 +2,7 @@ import Foundation
 
 /// Kết quả quét: khối theo nhãn nhóm màu + bảng màu đo được + độ tin cậy từng ô.
 struct ScanResult: Equatable {
-    let facelets: CubeFacelets
+    let facelets: PuzzleState
     let palette: CubePalette
     /// ΔE tới nhóm tốt thứ hai − ΔE tới nhóm được gán (tâm = 100). Thấp ⇒ đáng nghi.
     let confidence: [Double]
@@ -74,7 +74,7 @@ enum ScanClusterer {
                 break search
             }
         }
-        return ScanResult(facelets: CubeFacelets(n: 3, stickers: stickers), palette: palette,
+        return ScanResult(facelets: .cube(CubeFacelets(n: 3, stickers: stickers)), palette: palette,
                           confidence: confidence, ambiguousCenters: ambiguous, whiteReference: whiteRef)
     }
 }

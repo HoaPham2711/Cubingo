@@ -2,9 +2,22 @@ import Foundation
 
 /// Quét kiểm tra sau một chặng: mặt cần chụp, các ô cần khớp, có cho xoay lưới tự do không.
 struct GuideCheckSpec: Equatable {
-    let face: CubeFace
+    let face: PuzzleFace
     let indices: [Int]
-    let anyRotation: Bool
+    /// Số hướng lưới được thử (1 = không xoay; 3×3 xoay tự do = 4).
+    let rotations: Int
+
+    init(face: CubeFace, indices: [Int], anyRotation: Bool) {
+        self.face = .cube(face)
+        self.indices = indices
+        rotations = anyRotation ? 4 : 1
+    }
+
+    init(face: PuzzleFace, indices: [Int], rotations: Int) {
+        self.face = face
+        self.indices = indices
+        self.rotations = rotations
+    }
 }
 
 enum GuideCheck {
@@ -22,15 +35,21 @@ enum GuideCheck {
     }
 
     /// Lưới 9 màu đã chụp (theo nhãn của bảng màu) khớp mặt `spec.face` của `expected` ở các ô `spec.indices`.
-    static func matches(_ grid: [CubeColor], expected: CubeFacelets, spec: GuideCheckSpec) -> Bool {
-        guard grid.count == 9 else { return false }
-        let want = (0..<9).map { expected.color(spec.face, $0) }
+    static func matches(_ grid: [CubeColor], expected: PuzzleState, spec: GuideCheckSpec) -> Bool {
+        let n = expected.kind.cellsPerFace
+        guard grid.count == n else { return false }
+        let want = faceColors(expected, spec.face)
         var g = grid
-        for _ in 0..<(spec.anyRotation ? 4 : 1) {
+        for _ in 0..<spec.rotations {
             if spec.indices.allSatisfy({ g[$0] == want[$0] }) { return true }
-            let old = g
-            for r in 0..<3 { for c in 0..<3 { g[r * 3 + c] = old[(2 - c) * 3 + r] } }
+            g = expected.kind.rotateGrid(g)
         }
         return false
+    }
+
+    /// Nhãn các ô của một mặt theo thứ tự đọc của mặt.
+    static func faceColors(_ s: PuzzleState, _ face: PuzzleFace) -> [CubeColor] {
+        let n = s.kind.cellsPerFace
+        return Array(s.stickers[(face.index * n)..<((face.index + 1) * n)])
     }
 }
