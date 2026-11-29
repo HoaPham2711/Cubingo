@@ -71,7 +71,7 @@ struct Cube3DView: View {
         // Camera lùi theo tỉ lệ khung: khung cao hơn rộng không làm khối tràn hai bên.
         .onGeometryChange(for: CGSize.self) { $0.size } action: { controller.fit($0) }
         .accessibilityElement()
-        .accessibilityLabel(accessibilityText.map { Text($0) } ?? Text("3D cube"))
+        .accessibilityLabel(accessibilityText.map { Text($0) } ?? (state.kind == .pyraminx ? Text("3D puzzle") : Text("3D cube")))
     }
 
     private func sync(animated: Bool) {

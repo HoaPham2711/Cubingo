@@ -21,18 +21,22 @@ struct FlowModeView: View {
                         .frame(height: 260)
                 }
                 if solved {
-                    Button("Scan another cube") { flow.startOver() }
+                    Button(flow.kind == .pyraminx ? String(localized: "Scan another puzzle") : String(localized: "Scan another cube")) {
+                        flow.startOver()
+                    }
                         .buttonStyle(StyleThickButton())
                 } else {
                     modeCard(title: String(localized: "Teach me"),
-                             subtitle: String(localized: "Learn the beginner method in 7 stages"),
+                             subtitle: flow.kind == .pyraminx ? String(localized: "Learn the beginner method in 4 stages")
+                                                         : String(localized: "Learn the beginner method in 7 stages"),
                              detail: teachEstimate.map { String(localized: "About \($0) moves") },
                              icon: "graduationcap.fill", selected: true) {
                         deps.prefs.lastMode = .teach
                         Task { await flow.startGuide(.teach, quickSolver: deps.quickSolver) }
                     }
                     modeCard(title: String(localized: "Just solve it"),
-                             subtitle: String(localized: "Shortest way, about 20 moves"),
+                             subtitle: flow.kind == .pyraminx ? String(localized: "Shortest way, about 10 moves")
+                                                         : String(localized: "Shortest way, about 20 moves"),
                              detail: nil, icon: "bolt.fill", selected: false) {
                         deps.prefs.lastMode = .quick
                         Task { await flow.startGuide(.quick, quickSolver: deps.quickSolver) }

@@ -119,7 +119,8 @@ struct GuideCheckPanel: View {
                 .foregroundColor(DSColor.textPrimary)
                 .multilineTextAlignment(.center)
             Button(action: onRescan) {
-                Label("Scan whole cube", systemImage: "camera.viewfinder")
+                Label(session.state.kind == .pyraminx ? String(localized: "Scan whole puzzle") : String(localized: "Scan whole cube"),
+                      systemImage: "camera.viewfinder")
             }
             .buttonStyle(StyleThickButton())
             Button(action: onSkip) {

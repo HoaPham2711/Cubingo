@@ -27,7 +27,7 @@ struct ScanReviewView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text(model.isManual ? "Enter your cube's colors" : "Check the colors")
+                Text(title)
                     .scaledFont(size: 28, weight: .heavy, design: .rounded)
                     .foregroundColor(DSColor.textPrimary)
                 Text(hint)
@@ -64,6 +64,12 @@ struct ScanReviewView: View {
         .styleBackground()
         .navigationBarTitleDisplayMode(.inline)
         .trackScreen("scan_review")
+    }
+
+    private var title: String {
+        guard model.isManual else { return String(localized: "Check the colors") }
+        return model.kind == .pyraminx ? String(localized: "Enter your puzzle's colors")
+                                       : String(localized: "Enter your cube's colors")
     }
 
     private var hint: String {

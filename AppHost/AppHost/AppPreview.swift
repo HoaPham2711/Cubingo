@@ -14,7 +14,7 @@ enum AppPreview: String, UIPreviewRoute {
     // Kiểu carbon (ô đen viền màu) của 3×3.
     case scanCarbon, guideCarbon
     // Pyraminx.
-    case scanPyra, scanPyraTurn, reviewPyra
+    case scanPyra, scanPyraTurn, reviewPyra, modePyra, guidePyra, guidePyraTeach, guidePyraCarbon, donePyra
 
     var isOnboarding: Bool {
         switch self {
@@ -96,6 +96,25 @@ enum AppPreviewSeed {
         case .reviewPyra:
             flow.choose(.pyramid)
             flow.didScan(ScanPreviewSeed.pyraScanResultWithMistake)
+        case .modePyra, .guidePyra, .guidePyraTeach, .donePyra:
+            flow.choose(.pyramid)
+            flow.didReview(.pyra(ScanPreviewSeed.pyraState), palette: ScanPreviewSeed.pyraPalette)
+            _ = flow.consumeAutoStart()
+            switch AppPreview.current {
+            case .guidePyra: flow.begin(GuidePreviewSeed.pyraQuick())
+            case .guidePyraTeach: flow.begin(GuidePreviewSeed.pyraTeach())
+            case .donePyra:
+                flow.begin(GuidePreviewSeed.pyraFinished())
+                flow.didFinishGuide()
+            default: break
+            }
+        case .guidePyraCarbon:
+            flow.choose(.pyramid)
+            var r = ScanPreviewSeed.pyraScanResult
+            r.style = .carbon
+            flow.didScan(r)
+            _ = flow.consumeAutoStart()
+            if let p = flow.state?.pyra { flow.begin(GuidePreviewSeed.pyraTeach(p)) }
         case .guideCarbon:
             flow.choose(.cube3)
             flow.didScan(ScanPreviewSeed.carbonScanResult)
