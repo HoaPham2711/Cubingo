@@ -151,7 +151,10 @@ final class FlowModel: ObservableObject {
     static func quickMoves(_ s: PuzzleState, quickSolver: SolverQuick) async throws -> [PuzzleMove] {
         switch s {
         case .cube(let f): return try await quickSolver.solve(try CubeCubies(facelets: f)).map(PuzzleMove.cube)
-        case .pyra: preconditionFailure("TODO-PYRA Task 9")
+        case .pyra(let p):
+            let moves = await Task.detached(priority: .userInitiated) { PyraSolver.solve(p) }.value
+            guard let moves else { throw PyraSolverError.invalid }
+            return moves.map(PuzzleMove.pyra)
         }
     }
 
