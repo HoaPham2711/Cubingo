@@ -110,8 +110,8 @@ final class Cube3DController {
     private var entityRGB: [ObjectIdentifier: CubeRGB] = [:]
     /// Số lần gán vật liệu ô (test).
     private(set) var materialAssignments = 0
-    private var glowFace: CubeFace?
-    private var glowEntities: [CubeFace: Entity] = [:]
+    private var glowFace: PuzzleFace?
+    private var glowEntities: [PuzzleFace: Entity] = [:]
     private var glowTask: Task<Void, Never>?
 
     /// Màu ô chưa có màu (mặt chưa quét) — sáng hơn thân khối chút để vẫn thấy lưới ô.
@@ -127,20 +127,24 @@ final class Cube3DController {
     private var rest: simd_quatf {
         simd_quatf(angle: Self.pitch, axis: SIMD3(1, 0, 0)) * simd_quatf(angle: viewYaw, axis: SIMD3(0, 1, 0))
     }
-    private var cubieEntities: [Int: Entity] = [:]
-    private var stickerEntities: [Int: [SIMD3<Int>: ModelEntity]] = [:]
-    private var scene: Cube3DScene?
+    private var pieceEntities: [Int: Entity] = [:]
+    /// Theo id miếng, theo facelet gốc của sticker.
+    private var stickerEntities: [Int: [Int: ModelEntity]] = [:]
+    private var geometry: Puzzle3DGeometry?
+    /// Trạng thái đang vẽ (miếng ở vị trí gốc).
+    private var shown: PuzzleState?
     private var shownPalette: CubePalette?
     private var lastToken: Int?
     private var animating = false
     private var arrow: Entity?
-    private var shownHighlight: CubeMove??
+    private var shownHighlight: PuzzleMove??
     private var installed = false
     private var animationTask: Task<Void, Never>?
     private var pivots: [Entity] = []
 
     /// Trạng thái khối đang hiện (test).
-    var displayedFacelets: CubeFacelets? { scene?.facelets() }
+    var displayedFacelets: CubeFacelets? { shown?.cube }
+    var displayedState: PuzzleState? { shown }
 
     static let yaw: Float = -35 * .pi / 180
     static let pitch: Float = 30 * .pi / 180
@@ -166,16 +170,7 @@ final class Cube3DController {
     func update(state: PuzzleState, palette: CubePalette, animation: PuzzleAnimation?, speed: PrefsSpeed,
                 highlight: PuzzleMove?, paint: Cube3DPaint? = nil, glow: PuzzleFace? = nil, marked: Set<Int> = [],
                 onEnd: @escaping () -> Void) {
-        updateCube(state: state.cube!, palette: palette,
-                   animation: animation.map { (move: $0.move.cube!, reverse: $0.reverse, token: $0.token) },
-                   speed: speed, highlight: highlight?.cube, paint: paint, glow: glow?.cube, marked: marked, onEnd: onEnd)
-    }
-
-    private func updateCube(state: CubeFacelets, palette: CubePalette,
-                            animation: (move: CubeMove, reverse: Bool, token: Int)?, speed: PrefsSpeed,
-                            highlight: CubeMove?, paint: Cube3DPaint?, glow: CubeFace?, marked: Set<Int>,
-                            onEnd: @escaping () -> Void) {
-        if cubieEntities.isEmpty || scene?.n != state.n { build(n: state.n) }
+        if pieceEntities.isEmpty || geometry?.kind != state.kind { build(state.kind) }
         self.paint = paint
         self.marked = marked
         setGlow(glow)
@@ -187,18 +182,18 @@ final class Cube3DController {
             let move = animation.reverse ? animation.move.inverse : animation.move
             let start = animation.reverse ? state.applying(animation.move) : state.applying(animation.move.inverse)
             // Đứng yên một nhịp với mũi tên của bước, rồi mới quay.
-            show(Cube3DScene(start), palette: palette, highlight: animation.reverse ? nil : animation.move)
+            show(start, palette: palette, highlight: animation.reverse ? nil : animation.move)
             animate(move, quarter: speed.quarterTurnSeconds, leadIn: speed.leadInSeconds) { [weak self] in
                 guard let self else { return }
-                self.show(Cube3DScene(state), palette: palette, highlight: highlight)
+                self.show(state, palette: palette, highlight: highlight)
                 onEnd()
             }
             return
         }
         guard !animating else { return }
-        if scene?.facelets() != state || shownPalette != palette || shownHighlight != .some(highlight)
+        if shown != state || shownPalette != palette || shownHighlight != .some(highlight)
             || shownPaint != .some(paint) || shownMarked != marked {
-            show(Cube3DScene(state), palette: palette, highlight: highlight)
+            show(state, palette: palette, highlight: highlight)
         }
     }
 
@@ -219,16 +214,12 @@ final class Cube3DController {
 
     /// `token` mới khi đang quay ⇒ bỏ phần còn lại, hiện ngay `state` (không gọi onEnd).
     func finish(token: Int, state: PuzzleState, palette: CubePalette, highlight: PuzzleMove?) {
-        finishCube(token: token, state: state.cube!, palette: palette, highlight: highlight?.cube)
-    }
-
-    private func finishCube(token: Int, state: CubeFacelets, palette: CubePalette, highlight: CubeMove?) {
         guard token != lastStopToken else { return }
         let first = lastStopToken == nil
         lastStopToken = token
         guard !first || token != 0, animating else { return }
         cancelAnimation()
-        show(Cube3DScene(state), palette: palette, highlight: highlight)
+        show(state, palette: palette, highlight: highlight)
     }
 
     func setDrag(_ t: CGSize) {
@@ -332,7 +323,7 @@ final class Cube3DController {
         }
     }
 
-    private func setGlow(_ face: CubeFace?) {
+    private func setGlow(_ face: PuzzleFace?) {
         guard face != glowFace else { return }
         glowFace = face
         for (f, e) in glowEntities { e.isEnabled = f == face }
@@ -350,7 +341,7 @@ final class Cube3DController {
     }
 
     private func repaint() {
-        if let s = scene, let p = shownPalette { show(s, palette: p, highlight: shownHighlight ?? nil) }
+        if let s = shown, let p = shownPalette { show(s, palette: p, highlight: shownHighlight ?? nil) }
     }
 
     private func makeGlowFrames(n: Int) {
@@ -375,64 +366,93 @@ final class Cube3DController {
             root.position = normal * (half + 0.03)
             root.isEnabled = false
             cubeRoot.addChild(root)
-            glowEntities[face] = root
+            glowEntities[.cube(face)] = root
         }
     }
 
     // MARK: - Dựng
 
-    private func build(n: Int) {
+    private static let identity = simd_quatf(angle: 0, axis: SIMD3(0, 1, 0))
+
+    private func build(_ kind: PuzzleKind) {
         cubeRoot.children.removeAll()
-        cubieEntities = [:]
+        pieceEntities = [:]
         stickerEntities = [:]
         entityRGB = [:]
+        let g = Puzzle3DGeometry.of(kind)
         let body = SimpleMaterial(color: UIColor(white: 0.08, alpha: 1), roughness: 0.7, isMetallic: false)
-        let base = Cube3DScene(.solved(n: n))
-        for c in base.cubies {
-            let e = ModelEntity(mesh: .generateBox(size: 0.95, cornerRadius: 0.12), materials: [body])
-            var stickers: [SIMD3<Int>: ModelEntity] = [:]
-            for normal in c.stickers.keys {
-                let nf = SIMD3<Float>(Float(normal.x), Float(normal.y), Float(normal.z))
-                let s = ModelEntity(mesh: .generateBox(width: 0.8, height: 0.8, depth: 0.02, cornerRadius: 0.1),
-                                    materials: [UnlitMaterial(color: .gray)])
-                s.position = nf * 0.48
-                s.orientation = simd_quatf(from: SIMD3(0, 0, 1), to: nf)
+        for p in g.pieces {
+            let e = ModelEntity(mesh: Self.mesh(p.body), materials: [body])
+            var stickers: [Int: ModelEntity] = [:]
+            for st in p.stickers {
+                let s = ModelEntity(mesh: Self.mesh(st.shape), materials: [UnlitMaterial(color: .gray)])
+                Self.place(s, st)
                 e.addChild(s)
-                stickers[normal] = s
+                stickers[st.facelet] = s
             }
+            e.position = p.home
             cubeRoot.addChild(e)
-            cubieEntities[c.id] = e
-            stickerEntities[c.id] = stickers
+            pieceEntities[p.id] = e
+            stickerEntities[p.id] = stickers
         }
-        makeGlowFrames(n: n)
+        switch kind {
+        case .cube3: makeGlowFrames(n: 3)
+        }
         glowFace = nil
         let light = DirectionalLight()
         light.light.intensity = 2500
         light.look(at: .zero, from: SIMD3(2, 4, 5), relativeTo: nil)
         world.addChild(light)
-        scene = base
+        geometry = g
+        shown = nil
     }
 
-    private func show(_ s: Cube3DScene, palette: CubePalette, highlight: CubeMove?) {
-        scene = s
+    private static func mesh(_ b: Puzzle3DBody) -> MeshResource {
+        switch b {
+        case let .roundedBox(size, corner): return .generateBox(size: size, cornerRadius: corner)
+        case let .convex(faces): return Puzzle3DMesh.convex(faces)
+        }
+    }
+
+    private static func mesh(_ shape: Puzzle3DShape) -> MeshResource {
+        switch shape {
+        case let .roundedSquare(side, corner, _):
+            return .generateBox(width: side, height: side, depth: 0.02, cornerRadius: corner)
+        case let .triangle(points): return Puzzle3DMesh.prism(points, depth: 0.02)
+        }
+    }
+
+    private static func place(_ e: Entity, _ st: Puzzle3DSticker) {
+        switch st.shape {
+        case let .roundedSquare(_, _, offset):
+            e.position = st.normal * offset
+            e.orientation = simd_quatf(from: SIMD3(0, 0, 1), to: st.normal)
+        case .triangle:
+            break
+        }
+    }
+
+    private func show(_ s: PuzzleState, palette: CubePalette, highlight: PuzzleMove?) {
+        guard let g = geometry else { return }
+        shown = s
         shownPalette = palette
         shownHighlight = .some(highlight)
         shownPaint = .some(paint)
         shownMarked = marked
-        let lit = Set(highlight.map { s.members($0) } ?? [])
-        for (i, c) in s.cubies.enumerated() {
-            guard let e = cubieEntities[c.id] else { continue }
-            e.position = SIMD3<Float>(Float(c.position.x), Float(c.position.y), Float(c.position.z)) / 2
-            e.orientation = c.orientation
-            for (normal, color) in c.stickers {
-                let idx = s.faceletIndex(cubie: i, local: normal)
-                var rgb = paint.map { $0.colors[idx] ?? Self.blankRGB } ?? palette.rgb(color)
+        let lit = Set(highlight.map { g.members($0) } ?? [])
+        for p in g.pieces {
+            guard let e = pieceEntities[p.id] else { continue }
+            e.position = p.home
+            e.orientation = Self.identity
+            for st in p.stickers {
+                let idx = st.facelet
+                var rgb = paint.map { $0.colors[idx] ?? Self.blankRGB } ?? palette.rgb(s.stickers[idx])
                 if flashing.contains(idx) || marked.contains(idx) { rgb = Self.flashRGB }
                 shownRGB[idx] = rgb
                 // Sáng nhẹ: đủ thấy lớp sắp quay mà không làm màu đổi tên (đỏ thành hồng…).
-                let k: CGFloat = lit.contains(i) ? 0.12 : 0
+                let k: CGFloat = lit.contains(p.id) ? 0.12 : 0
                 let drawn = CubeRGB(r: rgb.r + (1 - rgb.r) * k, g: rgb.g + (1 - rgb.g) * k, b: rgb.b + (1 - rgb.b) * k)
-                guard let entity = stickerEntities[c.id]?[normal] else { continue }
+                guard let entity = stickerEntities[p.id]?[idx] else { continue }
                 let key = ObjectIdentifier(entity)
                 guard entityRGB[key] != drawn else { continue }
                 entityRGB[key] = drawn
@@ -444,7 +464,10 @@ final class Cube3DController {
         arrow?.removeFromParent()
         arrow = nil
         if let highlight {
-            let a = Cube3DArrow.make(highlight, half: Float(s.n) / 2)
+            let a: Entity
+            switch highlight {
+            case .cube(let m): a = Cube3DArrow.make(m, half: 1.5)
+            }
             cubeRoot.addChild(a)
             arrow = a
         }
@@ -453,20 +476,20 @@ final class Cube3DController {
     private func cancelAnimation() {
         animationTask?.cancel()
         animationTask = nil
-        for e in cubieEntities.values where e.parent !== cubeRoot { e.setParent(cubeRoot, preservingWorldTransform: true) }
+        for e in pieceEntities.values where e.parent !== cubeRoot { e.setParent(cubeRoot, preservingWorldTransform: true) }
         pivots.forEach { $0.removeFromParent() }
         pivots = []
         animating = false
     }
 
-    /// Quay lớp: gom khối con vào entity cha tạm, quay cha, xong thì trả về gốc. Bước kép = hai nấc, mỗi nấc 0,75 ×
+    /// Quay lớp: gom miếng vào entity cha tạm, quay cha, xong thì trả về gốc. Bước kép 3×3 = hai nấc, mỗi nấc 0,75 ×
     /// thời lượng (tổng ×1,5).
-    private func animate(_ m: CubeMove, quarter: Double, leadIn: Double = 0, completion: @escaping () -> Void) {
-        guard var s = scene else { return completion() }
+    private func animate(_ m: PuzzleMove, quarter: Double, leadIn: Double = 0, completion: @escaping () -> Void) {
+        guard let g = geometry else { return completion() }
         animating = true
-        let steps = m.turns == 2 ? [CubeMove(m.axis, 1), CubeMove(m.axis, 1)] : [m]
-        let each = m.turns == 2 ? quarter * 0.75 : quarter
-        let ids = s.members(m).map { s.cubies[$0].id }
+        let steps = g.quarterSteps(m)
+        let each = steps.count > 1 ? quarter * 0.75 : quarter
+        let ids = g.members(m)
         let token = lastToken
         animationTask = Task { @MainActor [weak self] in
             if leadIn > 0 { try? await Task.sleep(nanoseconds: UInt64(leadIn * 1_000_000_000)) }
@@ -478,18 +501,16 @@ final class Cube3DController {
                 let pivot = Entity()
                 self.cubeRoot.addChild(pivot)
                 self.pivots.append(pivot)
-                for id in ids { self.cubieEntities[id]?.setParent(pivot, preservingWorldTransform: true) }
-                let aa = Cube3DScene.axisAngle(step)
+                for id in ids { self.pieceEntities[id]?.setParent(pivot, preservingWorldTransform: true) }
+                let aa = g.axisAngle(step)
                 var t = pivot.transform
                 t.rotation = simd_quatf(angle: aa.radians, axis: aa.axis)
                 pivot.move(to: t, relativeTo: self.cubeRoot, duration: each, timingFunction: .easeInOut)
                 try? await Task.sleep(nanoseconds: UInt64(each * 1_000_000_000))
                 guard !Task.isCancelled, self.lastToken == token else { return }
-                for id in ids { self.cubieEntities[id]?.setParent(self.cubeRoot, preservingWorldTransform: true) }
+                for id in ids { self.pieceEntities[id]?.setParent(self.cubeRoot, preservingWorldTransform: true) }
                 pivot.removeFromParent()
                 self.pivots.removeAll { $0 === pivot }
-                s.apply(step)
-                self.scene = s
             }
             guard let self, !Task.isCancelled, self.lastToken == token else { return }
             self.animating = false
