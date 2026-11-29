@@ -69,6 +69,58 @@ enum ScanSampler {
         ScanCellSample(center: robustColor(center), rim: rimColor(rim))
     }
 
+    /// Pixel "nhựa": nhiều sắc (C* ≥ 25) hoặc rất sáng mà ít sắc (L* ≥ 75 — nhựa / nhãn trắng). Vân carbon (xám vừa),
+    /// khe tối và bóng không phải nhựa.
+    static let plasticMinChroma = 25.0
+    static let whiteMinLightness = 75.0
+    /// Tỉ lệ pixel nhựa tối thiểu trong ô để tin màu nhựa.
+    static let plasticMinShare = 0.08
+
+    /// Màu nhựa của cả ô: mode hue (36 ngăn 10°, trọng số C*) của pixel nhiều sắc, lấy trung bình pixel trong ±15° quanh
+    /// đỉnh — viền của miếng bên cạnh lẫn vào (khung lệch) là nhóm nhỏ hơn nên không kéo màu. Không có đủ pixel nhiều sắc
+    /// mà có pixel rất sáng ⇒ trắng. `nil` ⇒ ô không có nhựa (dùng mẫu giữa/viền).
+    static func plasticColor(_ px: [(Int, Int, Int)]) -> CubeRGB? {
+        guard !px.isEmpty else { return nil }
+        var chromatic: [(CubeRGB, Double, Double)] = [], white: [CubeRGB] = []
+        for p in px {
+            let c = CubeRGB(r: Double(p.0) / 255, g: Double(p.1) / 255, b: Double(p.2) / 255)
+            let lab = CubeColorMath.lab(c)
+            let ch = (lab.y * lab.y + lab.z * lab.z).squareRoot()
+            if ch >= plasticMinChroma {
+                chromatic.append((c, (atan2(lab.z, lab.y) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360), ch))
+            } else if lab.x >= whiteMinLightness {
+                white.append(c)
+            }
+        }
+        let need = max(4, Int(Double(px.count) * plasticMinShare))
+        if chromatic.count >= need, chromatic.count >= white.count / 2 {
+            var bins = [Double](repeating: 0, count: 36)
+            for (_, h, ch) in chromatic { bins[Int(h / 10) % 36] += ch }
+            // Đỉnh theo cửa sổ 3 ngăn (vòng tròn).
+            func window(_ k: Int) -> Double {
+                let prev: Double = bins[(k + 35) % 36], here: Double = bins[k], next: Double = bins[(k + 1) % 36]
+                return prev + here + next
+            }
+            let peak = (0..<36).max { window($0) < window($1) }!
+            let center = Double(peak) * 10 + 5
+            let near = chromatic.filter { hueDistance($0.1, center) <= 15 }.map { $0.0 }
+            return near.isEmpty ? nil : average(near)
+        }
+        return white.count >= need ? average(white) : nil
+    }
+
+    private static func hueDistance(_ a: Double, _ b: Double) -> Double {
+        let d = abs(a - b).truncatingRemainder(dividingBy: 360)
+        return min(d, 360 - d)
+    }
+
+    private static func average(_ cs: [CubeRGB]) -> CubeRGB {
+        var r = 0.0, g = 0.0, b = 0.0
+        for c in cs { r += c.r; g += c.g; b += c.b }
+        let n = Double(cs.count)
+        return CubeRGB(r: r / n, g: g / n, b: b / n)
+    }
+
     /// Vùng giữa = ô thu 0,4 (đúng `sampleRect` với ô vuông); dải viền = giữa ô thu 0,70 và 0,95.
     static let rimOuter: CGFloat = 0.95
     static let rimInner: CGFloat = 0.70
@@ -87,7 +139,7 @@ enum ScanSampler {
             let xs = outer.map(\.x), ys = outer.map(\.y)
             let x0 = max(Int(xs.min()!.rounded(.up)), 0), x1 = min(Int(xs.max()!.rounded(.down)), w)
             let y0 = max(Int(ys.min()!.rounded(.up)), 0), y1 = min(Int(ys.max()!.rounded(.down)), h)
-            var center: [(Int, Int, Int)] = [], rim: [(Int, Int, Int)] = []
+            var center: [(Int, Int, Int)] = [], rim: [(Int, Int, Int)] = [], whole: [(Int, Int, Int)] = []
             // Bước 2 px: đủ chính xác, nhanh gấp 4 lần.
             for y in stride(from: y0, to: y1, by: 2) {
                 let line = base + y * row
@@ -95,14 +147,18 @@ enum ScanSampler {
                     let q = CGPoint(x: CGFloat(x) + 0.5, y: CGFloat(y) + 0.5)
                     let p = line + x * 4
                     let px = (Int(p[2]), Int(p[1]), Int(p[0]))
+                    guard ScanCellLayout.contains(outer, q) else { continue }
+                    whole.append(px)
                     if ScanCellLayout.contains(inner, q) {
                         center.append(px)
-                    } else if ScanCellLayout.contains(outer, q), !ScanCellLayout.contains(hole, q) {
+                    } else if !ScanCellLayout.contains(hole, q) {
                         rim.append(px)
                     }
                 }
             }
-            return cellSample(center: center, rim: rim)
+            var c = cellSample(center: center, rim: rim)
+            c.plastic = plasticColor(whole)
+            return c
         }
     }
 

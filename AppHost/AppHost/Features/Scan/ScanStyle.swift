@@ -4,6 +4,8 @@ import Foundation
 struct ScanCellSample: Equatable {
     let center: CubeRGB
     let rim: CubeRGB
+    /// Màu nhựa của cả ô (mode hue của pixel nhựa, `ScanSampler.plasticColor`); có thì dùng ở mọi kiểu.
+    var plastic: CubeRGB? = nil
 }
 
 /// Kiểu màu của khối: `solid` = ô màu đặc (dán thường / không dán), `carbon` = miếng dán đen ở giữa, màu ở viền nhựa.
@@ -32,5 +34,5 @@ enum ScanStyle: String, Equatable {
         return Double(n) >= carbonShare * Double(cells.count) ? .carbon : .solid
     }
 
-    func color(_ s: ScanCellSample) -> CubeRGB { self == .carbon ? s.rim : s.center }
+    func color(_ s: ScanCellSample) -> CubeRGB { s.plastic ?? (self == .carbon ? s.rim : s.center) }
 }
