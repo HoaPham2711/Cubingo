@@ -16,7 +16,8 @@ enum ScanCaptureOutcome: Equatable {
 /// chờ người dùng xoay sang mặt mới, hoàn tác, xuất màu cho khối 3D. Không tự chụp.
 @MainActor
 final class ScanCaptureModel: ObservableObject {
-    let steps = ScanProtocol.cube3
+    let kind: PuzzleKind
+    let steps: [ScanStep]
     @Published private(set) var stepIndex = 0
     /// Màu sống (đã làm mượt) của mặt đang thấy; rỗng khi chưa có khung hợp lệ.
     @Published private(set) var live: [CubeRGB] = []
@@ -35,15 +36,22 @@ final class ScanCaptureModel: ObservableObject {
     static let smoothing = 0.35
     static let sameCenterDeltaE = 10.0
 
+    init(kind: PuzzleKind = .cube3) {
+        self.kind = kind
+        steps = ScanProtocol.steps(for: kind)
+    }
+
+    private var cells: Int { kind.cellsPerFace }
+
     var step: ScanStep { steps[min(stepIndex, steps.count - 1)] }
     var capturedCount: Int { images.count }
     var canUndo: Bool { !images.isEmpty }
 
     func observe(_ s: [CubeRGB]) {
-        guard s.count == 9 else { return }
+        guard s.count == cells else { return }
         if awaitingTurn {
             live = s
-            guard let last = images.last, CubeColorMath.deltaE(s[4], last[4]) >= Self.sameCenterDeltaE else {
+            guard let last = images.last, !ScanFaceRules.isSameFace(s, last, kind: kind) else {
                 turnedFrames = 0
                 return
             }
@@ -51,7 +59,7 @@ final class ScanCaptureModel: ObservableObject {
             if turnedFrames >= Self.turnFrames { awaitingTurn = false }
             return
         }
-        guard live.count == 9 else {
+        guard live.count == cells else {
             live = s
             return
         }
@@ -69,8 +77,8 @@ final class ScanCaptureModel: ObservableObject {
     @discardableResult
     func capture() -> ScanCaptureOutcome {
         if images.count == steps.count { return finish() }
-        guard live.count == 9 else { return .notReady }
-        if let i = images.firstIndex(where: { CubeColorMath.deltaE($0[4], live[4]) < Self.sameCenterDeltaE }) {
+        guard live.count == cells else { return .notReady }
+        if let i = images.firstIndex(where: { ScanFaceRules.isSameFace($0, live, kind: kind) }) {
             return .duplicate(steps[i].face)
         }
         images.append(live)
@@ -81,9 +89,9 @@ final class ScanCaptureModel: ObservableObject {
     }
 
     private func finish() -> ScanCaptureOutcome {
-        let samples = ScanProtocol.assemble(images)
+        let samples = ScanProtocol.assemble(images, kind: kind)
         AppInternalScanLog.record(samples)
-        let r = ScanClusterer.cluster(samples, n: 3)
+        let r = ScanClusterer.cluster(samples, kind: kind)
         result = r
         return .finished(r)
     }
@@ -109,7 +117,7 @@ final class ScanCaptureModel: ObservableObject {
     var paint: Cube3DPaint {
         var c: [Int: CubeRGB] = [:]
         for (step, img) in zip(steps, images) { for (k, idx) in step.image.enumerated() { c[idx] = img[k] } }
-        if stepIndex < steps.count, !awaitingTurn, live.count == 9 {
+        if stepIndex < steps.count, !awaitingTurn, live.count == cells {
             for (k, idx) in step.image.enumerated() { c[idx] = live[k] }
         }
         return Cube3DPaint(colors: c)
@@ -124,4 +132,13 @@ final class ScanCaptureModel: ObservableObject {
 
     /// Hướng khối của bước hiện tại (đủ 6 ⇒ giữ bước cuối).
     var pose: simd_quatf { step.orientation }
+}
+
+/// Hai ảnh có phải cùng một mặt không (từ chối chụp trùng; biết người dùng đã xoay).
+enum ScanFaceRules {
+    static func isSameFace(_ a: [CubeRGB], _ b: [CubeRGB], kind: PuzzleKind) -> Bool {
+        switch kind {
+        case .cube3: return CubeColorMath.deltaE(a[4], b[4]) < ScanCaptureModel.sameCenterDeltaE
+        }
+    }
 }

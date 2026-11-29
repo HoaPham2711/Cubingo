@@ -4,7 +4,15 @@ import Foundation
 enum FlowPuzzle: String, CaseIterable {
     case cube3, cube2, pyramid, cube4
 
-    var isAvailable: Bool { self == .cube3 }
+    /// Loại khối luồng giải được; `nil` ⇒ thẻ mờ "SOON".
+    var kind: PuzzleKind? {
+        switch self {
+        case .cube3: return .cube3
+        case .cube2, .pyramid, .cube4: return nil
+        }
+    }
+
+    var isAvailable: Bool { kind != nil }
 
     var title: String {
         switch self {

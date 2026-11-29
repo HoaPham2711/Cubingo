@@ -22,13 +22,19 @@ enum ScanProtocol {
         }
     }()
 
+    static func steps(for kind: PuzzleKind) -> [ScanStep] {
+        switch kind {
+        case .cube3: return cube3
+        }
+    }
+
     /// Tư thế giữa của bước lật 180° (U → D): lật thêm một nấc từ U ⇒ mặt R hướng vào camera.
     static let flipMidpoint = simd_normalize(ScanOrientation.rotation(.tiltTowardYou) * cube3[4].orientation)
 
     /// 6 ảnh (theo thứ tự bước) ⇒ 54 mẫu theo thứ tự Kociemba (U R F D L B).
-    static func assemble(_ images: [[CubeRGB]]) -> [CubeRGB] {
-        var out = [CubeRGB](repeating: CubeRGB(r: 0, g: 0, b: 0), count: 54)
-        for (step, img) in zip(cube3, images) {
+    static func assemble(_ images: [[CubeRGB]], kind: PuzzleKind = .cube3) -> [CubeRGB] {
+        var out = [CubeRGB](repeating: CubeRGB(r: 0, g: 0, b: 0), count: kind.faceletCount)
+        for (step, img) in zip(steps(for: kind), images) {
             for (k, idx) in step.image.enumerated() where k < img.count { out[idx] = img[k] }
         }
         return out

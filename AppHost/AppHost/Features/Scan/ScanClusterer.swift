@@ -27,6 +27,12 @@ enum ScanClusterer {
     /// tâm đen không phải mốc trắng.
     static let whiteReferenceMaxChroma = 40.0
 
+    static func cluster(_ samples: [CubeRGB], kind: PuzzleKind) -> ScanResult {
+        switch kind {
+        case .cube3: return cluster(samples, n: 3)
+        }
+    }
+
     static func cluster(_ samples: [CubeRGB], n: Int) -> ScanResult {
         precondition(n == 3, "Đợt A chỉ quét 3×3")
         precondition(samples.count == 54, "cần 54 mẫu")

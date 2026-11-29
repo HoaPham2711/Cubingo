@@ -28,7 +28,7 @@ struct ScanView: View {
     let deps: FlowDependencies
 
     @StateObject private var camera = ScanCamera()
-    @StateObject private var model = ScanCaptureModel()
+    @StateObject private var model: ScanCaptureModel
     @State private var tip: ScanLightTip?
     @State private var arrowToken = 0
     @State private var poseToken = 0
@@ -37,6 +37,12 @@ struct ScanView: View {
     @State private var peek: PuzzleFace?
 
     static let replaySeconds: UInt64 = 2_500_000_000
+
+    init(flow: FlowModel, deps: FlowDependencies) {
+        self.flow = flow
+        self.deps = deps
+        _model = StateObject(wrappedValue: ScanCaptureModel(kind: flow.kind))
+    }
 
     var body: some View {
         ScanSplitLayout(camera: { cameraPanel }, cube: { cubePanel })
@@ -109,16 +115,16 @@ struct ScanView: View {
 
     private var cubePanel: some View {
         VStack(spacing: 8) {
-            Cube3DView(state: PuzzleKind.cube3.solved, palette: .manualDefault, animation: nil, speed: deps.prefs.speed,
+            Cube3DView(state: model.kind.solved, palette: .manualDefault, animation: nil, speed: deps.prefs.speed,
                        highlight: nil, pose: pose, paint: model.paint, glow: peek ?? model.glowFace, effect: effect,
                        accessibilityText: ScanText.accessibility(step: model.step, captured: model.capturedCount,
                                                                  awaitingTurn: model.awaitingTurn))
                 .aspectRatio(1, contentMode: .fit)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             ZStack {
-                ScanShutterButton(ready: model.live.count == 9 || model.capturedCount == model.steps.count,
+                ScanShutterButton(ready: model.live.count == model.kind.cellsPerFace || model.capturedCount == model.steps.count,
                                   action: press)
-                Text(verbatim: "\(model.capturedCount)/6")
+                Text(verbatim: "\(model.capturedCount)/\(model.steps.count)")
                     .scaledFont(size: 15, weight: .bold, design: .rounded)
                     .foregroundColor(DSColor.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .trailing)

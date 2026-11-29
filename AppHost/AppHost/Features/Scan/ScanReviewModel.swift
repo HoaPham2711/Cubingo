@@ -18,6 +18,7 @@ final class ScanReviewModel: ObservableObject {
     @Published private(set) var issue: CubeIssue?
     @Published private(set) var suspects: Set<Int> = []
     let isManual: Bool
+    let kind: PuzzleKind
     /// Mốc cân trắng của lần quét (nhập tay ⇒ `nil`).
     let whiteReference: CubeRGB?
     private var confidence: [Double]?
@@ -29,6 +30,7 @@ final class ScanReviewModel: ObservableObject {
     ]
 
     init(scan: ScanResult) {
+        kind = scan.facelets.kind
         facelets = scan.facelets.stickers.map { Optional($0) }
         palette = scan.palette
         confidence = scan.confidence
@@ -50,6 +52,7 @@ final class ScanReviewModel: ObservableObject {
         facelets = f
         palette = CubePalette(colors: colors)
         isManual = true
+        kind = .cube3
         whiteReference = nil
     }
 
@@ -57,7 +60,7 @@ final class ScanReviewModel: ObservableObject {
 
     /// Đặt màu một ô (tâm không đổi được ở đây — `setCenter`).
     func set(_ index: Int, to c: CubeColor) {
-        guard !Self.isCenter(index) else { return }
+        guard !kind.isFixed(index) else { return }
         facelets[index] = c
         confidence?[index] = 100
         if let (a, b) = pendingAmbiguous, [a.rawValue, b.rawValue].contains(index / 9) { pendingAmbiguous = nil }
@@ -93,17 +96,17 @@ final class ScanReviewModel: ObservableObject {
             suspects = []
             return .ambiguousCenters
         }
-        let f = CubeFacelets(n: 3, stickers: facelets.map { $0! })
-        guard let found = CubeValidation.firstIssue(f, confidence: confidence) else {
+        let f = PuzzleState.make(kind, stickers: facelets.map { $0! })
+        guard let found = PuzzleValidation.firstIssue(f, confidence: confidence) else {
             issue = nil
             suspects = []
-            return .ok(.cube(f))
+            return .ok(f)
         }
-        if !isManual, !Self.isColorCount(found), let fixed = CubeValidation.repairScanOrientation(f) {
+        if !isManual, !Self.isColorCount(found), let fixed = PuzzleValidation.repairScanOrientation(f) {
             facelets = fixed.stickers.map { Optional($0) }
             issue = nil
             suspects = []
-            return .autoFixed(.cube(fixed))
+            return .autoFixed(fixed)
         }
         issue = found
         switch found {
